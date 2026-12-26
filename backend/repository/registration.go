@@ -87,9 +87,9 @@ func checkRegistration(ctx context.Context, db registrationQuerier, email string
 
 	var retryAfter int64
 	err = db.QueryRowContext(ctx, `SELECT CAST(UNIX_TIMESTAMP(created_at) AS SIGNED) + 86400 - UNIX_TIMESTAMP() FROM (
-		(SELECT created_at FROM registration_ips WHERE network_hash = ? ORDER BY created_at DESC LIMIT 3)
+		SELECT * FROM (SELECT created_at FROM registration_ips WHERE network_hash = ? ORDER BY created_at DESC LIMIT 3) n
 		UNION ALL
-		(SELECT created_at FROM registration_ips WHERE ip_hash = ? AND network_hash IS NULL ORDER BY created_at DESC LIMIT 3)
+		SELECT * FROM (SELECT created_at FROM registration_ips WHERE ip_hash = ? AND network_hash IS NULL ORDER BY created_at DESC LIMIT 3) i
 	) recent ORDER BY created_at DESC LIMIT 1 OFFSET 2`, identity.NetworkHash, identity.IPHash).Scan(&retryAfter)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil

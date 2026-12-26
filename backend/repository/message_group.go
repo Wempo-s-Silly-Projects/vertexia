@@ -201,8 +201,8 @@ func messageGroupUsers(ctx context.Context, tx *sql.Tx, groupID int64) ([]int, e
 func (r *MessageRepository) MarkGroupRead(ctx context.Context, viewer int, groupID, through int64) (bool, error) {
 	result, err := r.db.ExecContext(ctx, `UPDATE message_group_members p
 		JOIN group_messages m ON m.thread_id = p.group_id AND m.id = ?
-		SET p.read_id = m.id WHERE p.user_id = ? AND p.group_id = ? AND m.id > p.read_id`,
-		through, viewer, groupID)
+		SET p.read_id = ? WHERE p.user_id = ? AND p.group_id = ? AND m.id > p.read_id`,
+		through, through, viewer, groupID)
 	if err != nil {
 		return false, err
 	}

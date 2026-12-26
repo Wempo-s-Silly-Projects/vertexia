@@ -60,11 +60,17 @@ func (r *ShopRepository) ReleaseVaultedSpecial(ctx context.Context, itemID, stoc
 	if err := r.specialAvailable(); err != nil {
 		return false, err
 	}
-	result, err := r.db.ExecContext(ctx, `UPDATE shopitem s JOIN economy_reset_vault_items v ON v.item_id = s.id
+	// SQLite updates one table at a time, so the item and its vault row are two steps.
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `UPDATE shopitem s JOIN economy_reset_vault_items v ON v.item_id = s.id
 		SET s.deleted = 0, s.stock = ?, s.original_stock = ?, s.offsale = 'false',
 		    s.onsale = IF(s.approval_state = 'approved', 'true', 'false'),
 		    s.approval_state = IF(s.approval_state = 'approved', 'approved', 'pending'),
-		    s.updatedat = NOW(), v.released_at = UTC_TIMESTAMP(6)
+		    s.updatedat = NOW()
 		WHERE s.id = ? AND s.special = 'true' AND s.deleted = ? AND v.released_at IS NULL`,
 		stock, stock, itemID, models.ShopItemVaulted)
 	if missingTable(err) {
@@ -74,5 +80,11 @@ func (r *ShopRepository) ReleaseVaultedSpecial(ctx context.Context, itemID, stoc
 		return false, err
 	}
 	affected, err := result.RowsAffected()
-	return affected > 0, err
+	if err != nil || affected == 0 {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE economy_reset_vault_items SET released_at = UTC_TIMESTAMP(6) WHERE item_id = ?", itemID); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
 }

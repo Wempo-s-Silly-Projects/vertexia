@@ -268,9 +268,9 @@ func (r *MessageRepository) MarkRead(ctx context.Context, viewer, peer int, thro
 		UPDATE message_threads t
 		JOIN direct_messages m ON m.thread_id = t.id AND m.id = ?
 		LEFT JOIN account_closures c ON c.user_id = ?
-		SET t.`+column+` = m.id
+		SET t.`+column+` = ?
 		WHERE t.user_low = ? AND t.user_high = ? AND c.user_id IS NULL AND t.`+column+` < m.id`,
-		through, peer, min(viewer, peer), max(viewer, peer))
+		through, peer, through, min(viewer, peer), max(viewer, peer))
 	if err != nil {
 		return false, err
 	}
