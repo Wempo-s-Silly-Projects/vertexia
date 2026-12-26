@@ -1,0 +1,737 @@
+package handlers
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	_ "image/jpeg"
+	"image/png"
+	"io"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
+	"vertexia-frontend/backend/config"
+	"vertexia-frontend/backend/models"
+	"vertexia-frontend/backend/notifications"
+	"vertexia-frontend/backend/service"
+)
+
+const (
+	shopItemUploadDir         = "./assets/uploads/shop"
+	shopItemMaxImageBytes     = 8 << 20
+	shopItemMaxModelBytes     = 25 << 20
+	shopItemMaxModelTriangles = 8192
+)
+
+var shopItemImageExtensions = map[string]bool{".png": true, ".jpg": true, ".jpeg": true}
+
+func parseShopItemPrice(raw string, previous int) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || (value != previous && (value < 0 || value > models.MaxShopItemPrice)) {
+		return 0, errors.New("prices must be whole numbers between 0 and 1000000")
+	}
+	return value, nil
+}
+
+func extractShopFilter(c fiber.Ctx) *models.ShopFilter {
+	search := strings.TrimSpace(c.Query("q"))
+	if search == "" {
+		search = strings.TrimSpace(c.Query("search"))
+	}
+
+	category := strings.TrimSpace(c.Query("category"))
+	if category == "" {
+		category = strings.TrimSpace(c.Query("cat"))
+	}
+	if category == "" {
+		category = "all"
+	}
+
+	currency := strings.TrimSpace(c.Query("currency"))
+	minPrice, _ := strconv.Atoi(c.Query("min_price", "0"))
+	maxPrice, _ := strconv.Atoi(c.Query("max_price", "0"))
+	creator := strings.TrimSpace(c.Query("creator"))
+	sort := strings.TrimSpace(c.Query("sort", "newest"))
+	page, _ := strconv.Atoi(c.Query("page", "1"))
+	limit, _ := strconv.Atoi(c.Query("limit", "20"))
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 20
+	}
+
+	return &models.ShopFilter{
+		Search:   search,
+		Category: category,
+		Currency: currency,
+		MinPrice: minPrice,
+		MaxPrice: maxPrice,
+		Creator:  creator,
+		Sort:     sort,
+		Page:     page,
+		Limit:    limit,
+	}
+}
+
+func ShopGet(c fiber.Ctx) error {
+	filter := extractShopFilter(c)
+
+	var items []*models.ShopItem
+	totalItems := 0
+
+	if service.Shop != nil {
+		var err error
+		items, totalItems, err = service.Shop.GetShopItems(filter)
+		if err != nil {
+			log.Printf("ShopGet error: %v", err)
+			items = []*models.ShopItem{}
+		}
+	}
+
+	totalPages := 1
+	if totalItems > 0 && filter.Limit > 0 {
+		totalPages = (totalItems + filter.Limit - 1) / filter.Limit
+	}
+
+	normCat, normCatName := models.NormalizeShopCategory(filter.Category)
+	if strings.EqualFold(filter.Category, "special") {
+		normCat, normCatName = "special", "Specials"
+	}
+
+	return Render(c, "pages/shop", fiber.Map{
+		"Title":         "Shop - VERTEXIA",
+		"Items":         items,
+		"TotalItems":    totalItems,
+		"TotalPages":    totalPages,
+		"CurrentPage":   filter.Page,
+		"Filter":        filter,
+		"ActiveCat":     normCat,
+		"ActiveCatName": normCatName,
+	}, "layouts/main")
+}
+
+func ShopItemsAPI(c fiber.Ctx) error {
+	filter := extractShopFilter(c)
+
+	if service.Shop == nil {
+		return c.JSON(fiber.Map{
+			"items":       []*models.ShopItem{},
+			"total":       0,
+			"page":        filter.Page,
+			"limit":       filter.Limit,
+			"total_pages": 1,
+		})
+	}
+
+	items, total, err := service.Shop.GetShopItems(filter)
+	if err != nil {
+		log.Printf("ShopItemsAPI error: %v", err)
+		return c.JSON(fiber.Map{
+			"items":       []*models.ShopItem{},
+			"total":       0,
+			"page":        filter.Page,
+			"limit":       filter.Limit,
+			"total_pages": 1,
+		})
+	}
+
+	totalPages := 1
+	if total > 0 && filter.Limit > 0 {
+		totalPages = (total + filter.Limit - 1) / filter.Limit
+	}
+
+	return c.JSON(fiber.Map{
+		"items":       items,
+		"total":       total,
+		"page":        filter.Page,
+		"limit":       filter.Limit,
+		"total_pages": totalPages,
+	})
+}
+
+func ShopItemDetailAPI(c fiber.Ctx) error {
+	itemID, err := strconv.Atoi(c.Params("id"))
+	if err != nil || itemID <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid item ID"})
+	}
+
+	if service.Shop == nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Shop service uninitialized"})
+	}
+
+	item, err := service.Shop.GetShopItemByID(itemID)
+	if err != nil || item == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "Item not found"})
+	}
+
+	if item.ApprovalState != models.ShopApprovalApproved {
+		masked := *item
+		masked.Name = "[Content Pending]"
+		masked.Description = "[Content Pending]"
+		return c.JSON(&masked)
+	}
+
+	return c.JSON(item)
+}
+
+func ShopItemPage(c fiber.Ctx) error {
+	itemID, err := strconv.Atoi(c.Params("id"))
+	if err != nil || itemID <= 0 {
+		return serveErrorPage(c, fiber.StatusNotFound)
+	}
+	if service.Shop == nil {
+		return serveErrorPage(c, fiber.StatusNotFound)
+	}
+	item, err := service.Shop.GetShopItemByID(itemID)
+	if err != nil || item == nil {
+		return serveErrorPage(c, fiber.StatusNotFound)
+	}
+	c.Set("Cache-Control", "private, no-store")
+	username := GetActiveUser(c)
+	isLoggedIn := username != ""
+	var currentUserID int
+	var isOwned bool
+	var isEquipped bool
+	if isLoggedIn && service.User != nil && service.Shop != nil {
+		u, _ := service.User.GetUserByUsername(username)
+		if u != nil {
+			currentUserID = u.ID
+			isOwned = service.Shop.HasItem(u.ID, item.ID)
+			isEquipped = service.Shop.IsEquipped(u.ID, item.ID, item.Type)
+		}
+	}
+	isOnSale := item.OnSale != "false" && item.OffSale != "true"
+	isFree := item.Bucks == 0 && item.Bits == 0
+	creatorID := item.CID
+	creatorCertified := false
+	if service.User != nil && item.CreatorType == "user" && creatorID > 0 {
+		if creator, err := service.User.GetUserByID(creatorID); err == nil && creator != nil {
+			creatorCertified = creator.CertifiedCreator
+		}
+	}
+	sales := 0
+	if service.Shop != nil {
+		sales = service.Shop.GetSalesCount(item.ID)
+	}
+	canViewFull := item.ApprovalState == models.ShopApprovalApproved ||
+		canPreviewPendingShopItem(c, item)
+	unavailableLabel := models.ScrubbedDescription
+	if item.IsPending() {
+		unavailableLabel = "[Content Pending]"
+	}
+	pageTitle := item.Name + " - VERTEXIA"
+	if !canViewFull {
+		pageTitle = unavailableLabel + " - VERTEXIA"
+	}
+	data := fiber.Map{
+		"Title":            pageTitle,
+		"Item":             item,
+		"CanViewFull":      canViewFull,
+		"CanDeclineItem":   !item.Legacy && (item.IsPending() || item.ApprovalState == models.ShopApprovalApproved),
+		"UnavailableLabel": unavailableLabel,
+		"IsLoggedIn":       isLoggedIn,
+		"CurrentUserID":    currentUserID,
+		"IsOwned":          isOwned,
+		"IsEquipped":       isEquipped,
+		"CanTryOn":         currentUserID > 0 && canTryOnShopItem(item),
+		"IsOnSale":         isOnSale,
+		"IsFree":           isFree,
+		"CreatorID":        creatorID,
+		"CreatorCertified": creatorCertified,
+		"Sales":            sales,
+	}
+	tabsOnly := c.Get("HX-Request") == "true" && c.Get("HX-Target") == "shopItemTabs"
+	if !tabsOnly {
+		canGift, err := service.Shop.CanGiftItem(c.Context(), item, currentUserID)
+		if err != nil {
+			log.Printf("Shop item %d gift permission lookup failed: %v", item.ID, err)
+		}
+		data["CanGift"] = canGift
+	}
+	populateShopItemTabs(c, item, currentUserID, data)
+	switch data["ActiveTab"] {
+	case "comments":
+		data["Comments"] = pageCommentSection(c, models.CommentTargetShop, item.ID)
+	case "related":
+		category, _ := models.NormalizeShopCategory(item.Type)
+		if category != "all" {
+			data["RelatedCategory"] = category
+		}
+		related, err := service.Shop.GetRelatedItems(item, 6)
+		if err != nil {
+			log.Printf("Shop item %d related items lookup failed: %v", item.ID, err)
+			data["RelatedError"] = true
+		} else {
+			data["Related"] = related
+		}
+	}
+	c.Vary("HX-Request", "HX-Target")
+	if tabsOnly {
+		return Render(c, "components/shop/item_tabs", data, "")
+	}
+	return Render(c, "pages/item", data, "layouts/main")
+}
+
+func ShopItemRedirect(c fiber.Ctx) error {
+	itemID, err := strconv.Atoi(c.Params("id"))
+	if err != nil || itemID <= 0 {
+		return serveErrorPage(c, fiber.StatusNotFound)
+	}
+	return c.Redirect().To("/shop/item/" + strconv.Itoa(itemID))
+}
+
+func ShopPurchaseAPI(c fiber.Ctx) error {
+	username := GetActiveUser(c)
+	if username == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Unauthorized: please log in"})
+	}
+	itemID, err := strconv.Atoi(c.Params("id"))
+	if err != nil || itemID <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid item ID"})
+	}
+	if service.User == nil || service.Shop == nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Service unavailable"})
+	}
+	user, err := service.User.GetUserByUsername(username)
+	if err != nil || user == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "User not found"})
+	}
+	currency := strings.TrimSpace(c.FormValue("currency"))
+	if currency == "" {
+		currency = strings.TrimSpace(c.Query("currency"))
+	}
+	if currency == "" {
+		var body map[string]string
+		if err := c.Bind().JSON(&body); err == nil {
+			if v, ok := body["currency"]; ok {
+				currency = strings.TrimSpace(v)
+			}
+		}
+	}
+	currency = strings.ToLower(currency)
+	if currency == "bucks" {
+		currency = models.BoughtViaVertices
+	}
+	if currency == "bits" {
+		currency = models.BoughtViaTickets
+	}
+
+	var expectedPrice []int
+	if raw := c.FormValue("expected_price"); raw != "" {
+		price, err := strconv.Atoi(raw)
+		if err != nil || price < 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid expected price"})
+		}
+		expectedPrice = append(expectedPrice, price)
+	}
+	crate, err := service.Shop.PurchaseItem(user.ID, itemID, currency, expectedPrice...)
+	if err != nil {
+		msg := err.Error()
+		lower := strings.ToLower(msg)
+		status := fiber.StatusBadRequest
+		switch {
+		case errors.Is(err, models.ErrShopPriceChanged):
+			status = fiber.StatusConflict
+		case strings.Contains(lower, "already owned"):
+			status = fiber.StatusConflict
+		case strings.Contains(lower, "out of stock"):
+			status = fiber.StatusConflict
+		case errors.Is(err, models.ErrSpecialUnavailable):
+			status = fiber.StatusServiceUnavailable
+		case strings.Contains(lower, "insufficient"):
+			status = fiber.StatusPaymentRequired
+		case strings.Contains(lower, "offsale"):
+			status = fiber.StatusForbidden
+		case strings.Contains(lower, "not found"):
+			status = fiber.StatusNotFound
+		case strings.Contains(lower, "choose currency"):
+			status = fiber.StatusBadRequest
+		}
+		return c.Status(status).JSON(fiber.Map{"error": msg})
+	}
+
+	updated, _ := service.User.GetUserByUsername(username)
+	bucks := 0
+	bits := 0
+	if updated != nil {
+		bucks = updated.Bucks
+		bits = updated.Bits
+	}
+	return c.JSON(fiber.Map{
+		"success": true,
+		"message": "Purchase successful",
+		"crate":   crate,
+		"bucks":   bucks,
+		"bits":    bits,
+	})
+}
+
+func ShopPurchasePost(c fiber.Ctx) error {
+	return ShopPurchaseAPI(c)
+}
+
+const (
+	uploadImageMaxBytes     = 16 << 20
+	uploadImageMaxDimension = 8192
+	uploadImageMaxPixels    = 16_000_000
+)
+
+func saveShopItemImage(src io.Reader, dstPath string) error {
+	content, err := io.ReadAll(io.LimitReader(src, uploadImageMaxBytes+1))
+	if err != nil || len(content) == 0 || len(content) > uploadImageMaxBytes {
+		return errors.New("invalid image file")
+	}
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(content))
+	if err != nil || (format != "png" && format != "jpeg") {
+		return errors.New("invalid image file")
+	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > uploadImageMaxDimension || cfg.Height > uploadImageMaxDimension || cfg.Width*cfg.Height > uploadImageMaxPixels {
+		return errors.New("invalid image file")
+	}
+	img, _, err := image.Decode(bytes.NewReader(content))
+	if err != nil {
+		return errors.New("invalid image file")
+	}
+	dst, err := os.Create(dstPath)
+	if err != nil {
+		return errors.New("could not save upload")
+	}
+	if err := errors.Join(png.Encode(dst, img), dst.Close()); err != nil {
+		return errors.New("could not save upload")
+	}
+	return nil
+}
+
+func ShopItemCreatePost(c fiber.Ctx) error {
+	jsonResponse := wantsAssetJSON(c)
+
+	username := GetActiveUser(c)
+	if username == "" {
+		if jsonResponse {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Your session expired. Please log in again, then retry."})
+		}
+		return c.Redirect().To("/login")
+	}
+
+	user, err := service.User.GetUserByUsername(username)
+	if err != nil || user == nil {
+		if jsonResponse {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Your session expired. Please log in again, then retry."})
+		}
+		return c.Redirect().To("/login")
+	}
+
+	rawCategory := c.FormValue("category")
+	normType, _ := models.NormalizeShopCategory(rawCategory)
+
+	redirectError := func(msg string) error {
+		return c.Redirect().To("/create?type=shop&cat=" + rawCategory + "&error=" + url.QueryEscape(msg))
+	}
+
+	fail := func(msg string, status int) error {
+		if jsonResponse {
+			return c.Status(status).JSON(fiber.Map{"error": msg})
+		}
+		return redirectError(msg)
+	}
+
+	succeed := func(itemID int) error {
+		if jsonResponse {
+			return c.JSON(fiber.Map{"success": true, "id": itemID})
+		}
+		return c.Redirect().To("/create/assets?tab=items")
+	}
+
+	if normType == "all" {
+		return fail("Invalid item category", fiber.StatusBadRequest)
+	}
+
+	postToDiscord := c.FormValue("post_to_discord") == "true" &&
+		shopDiscordWebhookURL(user) != "" && canAnnounceShopCategory(normType)
+	if postToDiscord && !csrfValid(c) {
+		return fail("Invalid session token. Refresh the page and try again.", fiber.StatusForbidden)
+	}
+
+	clanID := 0
+	if rawClanID := strings.TrimSpace(c.FormValue("clan_id")); rawClanID != "" {
+		clanID, err = strconv.Atoi(rawClanID)
+		if err != nil || clanID <= 0 {
+			return fail("Invalid clan", fiber.StatusBadRequest)
+		}
+		if !csrfValid(c) {
+			return fail("Invalid session token. Refresh the page and try again.", fiber.StatusForbidden)
+		}
+	}
+
+	stock := 0
+	switch c.FormValue("special") {
+	case "true":
+		if !user.HasAssetCreationPrivileges() {
+			return fail("Only admins and asset creators can create special items", fiber.StatusForbidden)
+		}
+		if clanID == 0 && !csrfValid(c) {
+			return fail("Invalid session token. Refresh the page and try again.", fiber.StatusForbidden)
+		}
+		stock, err = strconv.Atoi(strings.TrimSpace(c.FormValue("stock")))
+		if err != nil || stock < 1 || stock > models.MaxShopSpecialStock {
+			return fail("Stock must be a whole number between 1 and "+strconv.Itoa(models.MaxShopSpecialStock), fiber.StatusBadRequest)
+		}
+	case "", "false":
+		if strings.TrimSpace(c.FormValue("stock")) != "" {
+			return fail("Stock is only available for special items", fiber.StatusBadRequest)
+		}
+	default:
+		return fail("Invalid special item option", fiber.StatusBadRequest)
+	}
+
+	accountAge := time.Since(user.CreationDate)
+	if normType == "shirts" || normType == "tshirts" || normType == "pants" {
+		if accountAge < clothingMinAge && !user.HasAssetCreationPrivileges() {
+			return fail("Your account must be at least 1 day old to create clothing", fiber.StatusForbidden)
+		}
+	} else if accountAge < accessoryMinAge && !user.HasAssetCreationPrivileges() {
+		return fail("Your account must be at least 3 days old to create hats, tools or faces", fiber.StatusForbidden)
+	}
+
+	bucks, err := parseShopItemPrice(c.FormValue("bucks"), 0)
+	if err != nil {
+		return fail(err.Error(), fiber.StatusBadRequest)
+	}
+	bits, err := parseShopItemPrice(c.FormValue("bits"), 0)
+	if err != nil {
+		return fail(err.Error(), fiber.StatusBadRequest)
+	}
+
+	if service.Shop == nil {
+		return fail("Shop service unavailable", fiber.StatusInternalServerError)
+	}
+
+	offSale := c.FormValue("offsale") == "true"
+	itemID, itemType, err := service.Shop.CreateItem(user, clanID, c.FormValue("name"), c.FormValue("description"), normType, bucks, bits, c.FormValue("transform"), stock, offSale, postToDiscord)
+	if err != nil {
+		if errors.Is(err, models.ErrShopClanPermission) {
+			return fail(err.Error(), fiber.StatusForbidden)
+		}
+		if errors.Is(err, models.ErrSpecialUnavailable) {
+			return fail(err.Error(), fiber.StatusServiceUnavailable)
+		}
+		return fail(err.Error(), submissionErrorStatus(err, fiber.StatusBadRequest))
+	}
+
+	var savedPaths []string
+	cleanup := func() {
+		for _, path := range savedPaths {
+			os.Remove(path)
+		}
+		_ = service.Shop.DeleteItem(user.ID, itemID, clanID)
+	}
+
+	dir := filepath.Join(shopItemUploadDir, filepath.Base(itemType))
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		cleanup()
+		recordInternalError(c, err)
+		return fail("Could not save upload", fiber.StatusInternalServerError)
+	}
+
+	uploadFailed := func(err error) error {
+		cleanup()
+		message, status := creationUploadError(err)
+		if status == fiber.StatusInternalServerError {
+			recordInternalError(c, err)
+		}
+		return fail(message, status)
+	}
+	imageKind := "image"
+	if models.IsShopModel(itemType) {
+		imageKind = "texture"
+		modelHeader, _ := c.FormFile("model")
+		modelPath := filepath.Join(dir, strconv.Itoa(itemID)+".obj")
+		savedPaths = append(savedPaths, modelPath)
+		if err := writeShopModel(modelHeader, modelPath); err != nil {
+			return uploadFailed(err)
+		}
+	}
+	imageHeader, _ := c.FormFile("file")
+	imagePath := filepath.Join(dir, strconv.Itoa(itemID)+".png")
+	savedPaths = append(savedPaths, imagePath)
+	if err := writeShopImage(imageHeader, imageKind, imagePath); err != nil {
+		return uploadFailed(err)
+	}
+
+	if stock == 0 {
+		if err := service.Shop.GrantItem(user.ID, itemID, models.BoughtViaAwarded, 0, 0); err != nil {
+			cleanup()
+			recordInternalError(c, err)
+			return fail("Could not save upload", fiber.StatusInternalServerError)
+		}
+	}
+
+	fields := []string{"Item", c.FormValue("name"), "Item ID", strconv.Itoa(itemID), "Category", itemType}
+	if !offSale && (strings.TrimSpace(c.FormValue("bucks")) != "" || strings.TrimSpace(c.FormValue("bits")) != "") {
+		fields = append(fields, "Price", fmt.Sprintf("%d Vertices / %d Tickets", bucks, bits))
+	}
+	if stock > 0 {
+		fields = append(fields, "Stock", strconv.Itoa(stock))
+	}
+	service.DiscordNotifications.NotifyModerators("shop_pending", user.ID, notifications.Info(fields...))
+	if clanID > 0 && !jsonResponse {
+		return c.Redirect().To("/clans/" + strconv.Itoa(clanID))
+	}
+	return succeed(itemID)
+}
+
+func AdminShopQueueAPI(c fiber.Ctx) error {
+	_, err := getAdminUser(c)
+	if err != nil {
+		return adminAPIError(c, err)
+	}
+
+	category := c.Query("category")
+	page, _ := strconv.Atoi(c.Query("page", "1"))
+	limit, _ := strconv.Atoi(c.Query("limit", "12"))
+
+	if service.Shop == nil {
+		return c.JSON(fiber.Map{
+			"items":       []*models.ShopItem{},
+			"total":       0,
+			"page":        page,
+			"limit":       limit,
+			"total_pages": 1,
+		})
+	}
+
+	items, total, err := service.Shop.GetApprovalQueue(category, page, limit)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+
+	totalPages := 1
+	if total > 0 {
+		totalPages = (total + limit - 1) / limit
+	}
+
+	return c.JSON(fiber.Map{
+		"items":       items,
+		"total":       total,
+		"page":        page,
+		"limit":       limit,
+		"total_pages": totalPages,
+	})
+}
+
+func AdminShopReviewPost(c fiber.Ctx) error {
+	_, err := getAdminUser(c)
+	if err != nil {
+		return adminAuthError(c, err)
+	}
+
+	if !csrfValid(c) {
+		return c.Status(fiber.StatusForbidden).SendString("Forbidden")
+	}
+
+	itemID, err := strconv.Atoi(c.Params("id"))
+	if err != nil || itemID <= 0 {
+		return adminModerationError(c, "Invalid item ID")
+	}
+
+	if service.Shop == nil {
+		return c.Status(fiber.StatusInternalServerError).SendString("Shop service unavailable")
+	}
+
+	action := c.Params("action")
+	var state string
+	fromApproved := false
+	switch action {
+	case "approve":
+		state = models.ShopApprovalApproved
+	case "reject":
+		state = models.ShopApprovalDeclined
+	case "decline":
+		state = models.ShopApprovalDeclined
+		fromApproved = c.FormValue("approval_state") == models.ShopApprovalApproved
+	default:
+		return adminModerationError(c, "Unknown review action")
+	}
+
+	revision := c.FormValue("revision")
+	announce, err := service.Shop.ReviewItem(itemID, state, revision, fromApproved)
+	if err != nil {
+		if errors.Is(err, models.ErrShopReviewChanged) {
+			if action == "decline" {
+				return c.Status(fiber.StatusConflict).SendString("This item has changed. Refresh the item page and try again.")
+			}
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
+		}
+		return adminModerationError(c, err.Error())
+	}
+
+	var warning string
+	if announce && config.Global != nil && config.Global.DiscordShopWebhookURL != "" {
+		item, err := service.Shop.GetShopItemByID(itemID)
+		if err == nil && item != nil && item.ApprovalState == state && item.MediaRevision == revision && item.Deleted == 0 {
+			err = postShopDiscordAnnouncement(config.Global.DiscordShopWebhookURL, config.PublicSiteURL(), item)
+		}
+		if err != nil {
+			log.Printf("Shop item %d Discord announcement failed: %v", itemID, err)
+			warning = "Item approved, but Discord delivery could not be confirmed."
+		}
+	}
+
+	if c.Get("Accept") == "application/json" || c.Get("X-Requested-With") == "XMLHttpRequest" || strings.HasPrefix(c.Path(), "/api/") {
+		response := fiber.Map{
+			"success": true,
+			"id":      itemID,
+			"state":   state,
+			"action":  action,
+		}
+		if warning != "" {
+			response["warning"] = warning
+		}
+		return c.JSON(response)
+	}
+
+	if action == "decline" {
+		return c.Redirect().Status(fiber.StatusSeeOther).To("/shop/item/" + strconv.Itoa(itemID))
+	}
+	return c.Redirect().To("/admin")
+}
+
+func CrateGetAPI(c fiber.Ctx) error {
+	username := GetActiveUser(c)
+	if username == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "Unauthorized"})
+	}
+	if service.User == nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Service unavailable"})
+	}
+	user, err := service.User.GetUserByUsername(username)
+	if err != nil || user == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "User not found"})
+	}
+	itemIDStr := c.Params("id")
+	if itemIDStr != "" {
+		itemID, err := strconv.Atoi(itemIDStr)
+		if err != nil || itemID <= 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid item ID"})
+		}
+		owned := false
+		if service.Shop != nil {
+			owned = service.Shop.HasItem(user.ID, itemID)
+		}
+		return c.JSON(fiber.Map{"owned": owned, "item_id": itemID})
+	}
+	return c.JSON(fiber.Map{"user_id": user.ID})
+}

@@ -1,0 +1,56 @@
+{{if .Notice}}<span class="frminsuc visible" role="status">{{.Notice}}</span>{{end}}
+
+                <div class="cln-grid shp-grid" id="myClansGrid">
+                    {{range .Owned}}
+                    <div class="cln-card cln-mine-card" data-clan-name="{{.Name}}">
+                        <a class="cln-mine-crestlink" href="/clans/{{.SlugPath}}" hx-get="/clans/{{.SlugPath}}" hx-target="body" hx-push-url="true" aria-label="View {{.Name}}">
+                            <div class="cln-crest">
+                                <span class="cln-crtltr">{{.Letter}}</span>
+                                {{if .HasIcon}}<img class="cln-crtimg" src="{{.IconURL}}" alt="" loading="lazy" onerror="this.remove();">{{end}}
+                                {{if .ApprovalOnly}}<span class="cln-crtbadge" title="Approval only"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>{{end}}
+                            </div>
+                        </a>
+                        <span class="cln-nm">{{if .HasTag}}<span class="cln-tag" style="{{.TagStyle}}">{{.TagLabel}}</span>{{end}}{{.Name}}</span>
+                        <span class="cln-mb">
+                            <span class="cln-mbcount"><i class="fa-solid fa-user" aria-hidden="true"></i><span>{{.Members}}</span></span>
+                            <span class="cln-state is-owner">Owner</span>
+                        </span>
+                        <div class="cln-mine-actions">
+                            {{if .HasTag}}
+                            <button type="button" class="primary {{if eq $.WornClanID .ID}}hpyinf{{else}}hpyprim{{end}} hpyinl hpysm" onclick="window.toggleWornClanTag({{.ID}}, this)"><span>{{if eq $.WornClanID .ID}}Stop Wearing{{else}}Wear Tag{{end}}</span></button>
+                            {{end}}
+                            <a href="/create/clans/{{.ID}}/edit" hx-get="/create/clans/{{.ID}}/edit" hx-target="body" hx-push-url="true" class="primary hpyprim hpyinl hpysm" style="text-decoration: none;"><span>Manage</span></a>
+                        </div>
+                    </div>
+                    {{end}}
+                    {{range .Joined}}
+                    <div class="cln-card cln-mine-card" data-clan-name="{{.Name}}">
+                        <a class="cln-mine-crestlink" href="/clans/{{.SlugPath}}" hx-get="/clans/{{.SlugPath}}" hx-target="body" hx-push-url="true" aria-label="View {{.Name}}">
+                            <div class="cln-crest">
+                                <span class="cln-crtltr">{{.Letter}}</span>
+                                {{if .HasIcon}}<img class="cln-crtimg" src="{{.IconURL}}" alt="" loading="lazy" onerror="this.remove();">{{end}}
+                                {{if .ApprovalOnly}}<span class="cln-crtbadge" title="Approval only"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>{{end}}
+                            </div>
+                        </a>
+                        <span class="cln-nm">{{if .HasTag}}<span class="cln-tag" style="{{.TagStyle}}">{{.TagLabel}}</span>{{end}}{{.Name}}</span>
+                        <span class="cln-mb">
+                            <span class="cln-mbcount"><i class="fa-solid fa-user" aria-hidden="true"></i><span>{{.Members}}</span></span>
+                            {{if .Pending}}<span class="cln-state is-pending">Pending</span>{{end}}
+                        </span>
+                        <div class="cln-mine-actions">
+                            {{if and .HasTag (not .Pending)}}
+                            <button type="button" class="primary {{if eq $.WornClanID .ID}}hpyinf{{else}}hpyprim{{end}} hpyinl hpysm" onclick="window.toggleWornClanTag({{.ID}}, this)"><span>{{if eq $.WornClanID .ID}}Stop Wearing{{else}}Wear Tag{{end}}</span></button>
+                            {{end}}
+                            <a href="/clans/{{.SlugPath}}" hx-get="/clans/{{.SlugPath}}" hx-target="body" hx-push-url="true" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;"><span>View</span></a>
+                            {{if not .Pending}}
+                            <button type="button" class="primary hpydng hpyinl hpysm" onclick="window.leaveClan({{.ID}}, this)"><span>Leave</span></button>
+                            {{end}}
+                        </div>
+                    </div>
+                    {{end}}
+                    {{if and (not .Owned) (not .Joined)}}
+                    <div class="feedemt" style="grid-column: 1 / -1;">You don't have any clans yet.</div>
+                    {{end}}
+                </div>
+
+                <div class="feedemt" id="myClansEmpty" hidden>No clans match that search.</div>

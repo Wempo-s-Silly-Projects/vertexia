@@ -1,0 +1,67 @@
+<div class="shp-fltrcard shp-filter-card">
+    <button type="button" class="shp-fltrhdr" onclick="window.toggleShopFilterSidebar()" aria-label="Filters" aria-controls="shpFltrBody" aria-expanded="true">
+        <i class="fa-solid fa-sliders shp-fltrhdr-ico" aria-hidden="true"></i>
+        <span class="shp-fltrhdr-txt">Filters</span>
+        <i class="fa-solid fa-chevron-down shp-filter-arrow" aria-hidden="true"></i>
+    </button>
+
+    <div class="shp-fltrbody" id="shpFltrBody">
+        <div class="shp-fltrgrp">
+            <span class="shp-fltrlbl" id="shopCurrencyLabel">Currency</span>
+            <div class="crttype shp-currency-pills" role="group" aria-labelledby="shopCurrencyLabel">
+                <button type="button" class="crttypebtn{{if or (eq .Filter.Currency "all") (eq .Filter.Currency "")}} active{{end}}" data-currency="all" onclick="window.selectShopCurrencyPill('all', this)">
+                    All
+                </button>
+                <button type="button" class="crttypebtn{{if eq .Filter.Currency "free"}} active{{end}}" data-currency="free" onclick="window.selectShopCurrencyPill('free', this)">
+                    Free
+                </button>
+                <button type="button" class="crttypebtn{{if or (eq .Filter.Currency "vertices") (eq .Filter.Currency "bucks")}} active{{end}}" data-currency="vertices" onclick="window.selectShopCurrencyPill('vertices', this)">
+                    <img src="/static/useful/icons/verticec.png" class="shp-currency-btn-ico" alt=""> Vertices
+                </button>
+                <button type="button" class="crttypebtn{{if or (eq .Filter.Currency "tickets") (eq .Filter.Currency "bits")}} active{{end}}" data-currency="tickets" onclick="window.selectShopCurrencyPill('tickets', this)">
+                    <img src="/static/useful/icons/ticketc.png" class="shp-currency-btn-ico" alt=""> Tickets
+                </button>
+            </div>
+        </div>
+
+        <div class="shp-fltrgrp">
+            <span class="shp-fltrlbl" id="shopPriceLabel">Price Range</span>
+            <div class="shp-price-inputs" role="group" aria-labelledby="shopPriceLabel">
+                <div class="setinbox shp-fltrbox" style="flex: 1;">
+                    <input type="number" id="shopMinPrice" class="setin shp-fltrin" placeholder="Min" aria-label="Minimum price" min="0" value="{{if gt .Filter.MinPrice 0}}{{.Filter.MinPrice}}{{end}}" onchange="window.fetchShopItems(1)">
+                </div>
+                <span class="shp-price-sep" aria-hidden="true">-</span>
+                <div class="setinbox shp-fltrbox" style="flex: 1;">
+                    <input type="number" id="shopMaxPrice" class="setin shp-fltrin" placeholder="Max" aria-label="Maximum price" min="0" value="{{if gt .Filter.MaxPrice 0}}{{.Filter.MaxPrice}}{{end}}" onchange="window.fetchShopItems(1)">
+                </div>
+            </div>
+        </div>
+
+        <div class="shp-fltrgrp">
+            <label class="shp-fltrlbl" for="shopCreatorInput">Creator</label>
+            <div class="setinbox shp-fltrbox">
+                <input type="text" id="shopCreatorInput" class="setin shp-fltrin" placeholder="Creator username" value="{{.Filter.Creator}}" onchange="window.fetchShopItems(1)" autocomplete="off">
+            </div>
+        </div>
+
+        <div class="shp-fltrgrp">
+            <label class="shp-fltrlbl" for="shopSortSelect">Sort By</label>
+            <select id="shopSortSelect" class="glb-dropdown-trigger" onchange="window.fetchShopItems(1)">
+                <option value="newest">Newest</option>
+                <option value="oldest"{{if eq .Filter.Sort "oldest"}} selected{{end}}>Oldest</option>
+                <option value="popular"{{if or (eq .Filter.Sort "popular") (eq .Filter.Sort "bestselling")}} selected{{end}}>Bestselling</option>
+                <option value="price_asc"{{if eq .Filter.Sort "price_asc"}} selected{{end}}>Price: Low to High</option>
+                <option value="price_desc"{{if eq .Filter.Sort "price_desc"}} selected{{end}}>Price: High to Low</option>
+            </select>
+        </div>
+
+        <div class="shp-filter-actions">
+            <button type="button" class="primary hpyprim hpyinl hpysm" onclick="window.fetchShopItems(1)">
+                <span>Apply</span>
+            </button>
+            <button type="button" class="primary hpyerr hpyinl hpysm" onclick="window.resetShopFilters()">
+                <span>Reset</span>
+            </button>
+        </div>
+    </div>
+</div>

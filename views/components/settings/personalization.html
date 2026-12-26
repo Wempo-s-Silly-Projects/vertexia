@@ -1,0 +1,79 @@
+<div id="tab-personalization" class="settabcntnt{{if eq .ActiveTab "personalization"}} active{{end}}">
+    <div class="setcrd">
+        <form action="/settings/personalization" method="POST" hx-boost="false" id="personalizationForm" style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="persrow">
+                <h3 class="setttl">Disable Autoplay for Profile Music</h3>
+                <label class="tgl">
+                    <input type="checkbox" name="disable_autoplay" value="1" aria-label="Disable Autoplay for Profile Music"{{if .DisableAutoplay}} checked{{end}}>
+                    <span class="tgltrack"><span class="tglknob"></span></span>
+                </label>
+            </div>
+            <span class="setinf perssub">No longer automatically plays profile music.</span>
+
+            <div style="height: 1px; background: var(--surface); margin: 8px 0;"></div>
+
+            <div class="persrow">
+                <h3 class="setttl">Prefer reduced motion</h3>
+                <label class="tgl">
+                    <input type="checkbox" name="reduced_motion" value="1" aria-label="Prefer reduced motion"{{if .ReducedMotion}} checked{{end}}>
+                    <span class="tgltrack"><span class="tglknob"></span></span>
+                </label>
+            </div>
+            <span class="setinf perssub">Reduces and speeds up some of the animations in the website.</span>
+
+            <div style="height: 1px; background: var(--surface); margin: 8px 0;"></div>
+
+            <div class="persrow">
+                <h3 class="setttl"><label for="disableSnow">Disable Christmas snow</label></h3>
+                <label class="tgl">
+                    <input type="checkbox" id="disableSnow" name="disable_snow" value="1" aria-describedby="snowPreferenceDescription"{{if .DisableSnow}} checked{{end}}>
+                    <span class="tgltrack"><span class="tglknob"></span></span>
+                </label>
+            </div>
+            <input type="hidden" name="disable_snow" value="0">
+            <span class="setinf perssub" id="snowPreferenceDescription">Hides falling snow and snow caps and restores the original background.</span>
+
+            <div style="height: 1px; background: var(--surface); margin: 8px 0;"></div>
+
+            <div class="persrow">
+                <h3 class="setttl">Disable website background effect</h3>
+                <label class="tgl">
+                    <input type="checkbox" name="disable_bgdim" value="1" aria-label="Disable website background effect"{{if .DisableBgdim}} checked{{end}}>
+                    <span class="tgltrack"><span class="tglknob"></span></span>
+                </label>
+            </div>
+            <span class="setinf perssub">The credit tooltip will still be visible, but the contents of the website will not go opaque.</span>
+
+            <div style="height: 1px; background: var(--surface); margin: 8px 0;"></div>
+
+            <div class="persrow">
+                <h3 class="setttl">Enable Oneko</h3>
+                <label class="tgl">
+                    <input type="checkbox" name="enable_oneko" value="1" aria-label="Enable Oneko"{{if .EnableOneko}} checked{{end}}>
+                    <span class="tgltrack"><span class="tglknob"></span></span>
+                </label>
+            </div>
+            <span class="setinf perssub">cat follow mouse (real) (<a href="https://github.com/tylxr59/oneko.js" target="_blank" rel="noopener noreferrer" hx-boost="false">github</a>)</span>
+
+            <div style="height: 1px; background: var(--surface); margin: 8px 0;"></div>
+
+            <div>
+                <h3 class="setttl" id="personalizationCSSLabel">Website CSS</h3>
+                <span class="setinf">Custom CSS applied across the whole website for you.</span>
+                <div class="instk">
+                    <div class="instkrw">
+                        <div class="setareabox cm-css-box">
+                            <textarea name="custom_css" id="personalizationCSS" class="setarea" aria-labelledby="personalizationCSSLabel" placeholder="e.g. .bar { background: #000000; }" maxlength="10000" spellcheck="false">{{.CustomCSS}}</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="primary hpyprim hpyinl hpysm" style="align-self: flex-start;">
+                <span>Save Preferences</span>
+            </button>
+
+            <span class="frminsuc" id="personalizationMsg"></span>
+        </form>
+    </div>
+</div>

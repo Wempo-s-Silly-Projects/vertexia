@@ -1,0 +1,60 @@
+{{if .Ban}}
+<header class="navcnt">
+    <span class="navbrd" role="img" aria-label="VERTEXIA"></span>
+</header>
+{{else}}
+<nav class="navcnt" aria-label="Main">
+    <a href="/" hx-get="/" hx-target="body" hx-push-url="true" class="navbrd" aria-label="Vertexia Home"></a>
+    <a href="/" hx-get="/" hx-target="body" hx-push-url="true" class="navlnk navhome">Home</a>
+    <div class="navdiv"></div>
+    <a href="/play" hx-get="/play" hx-target="body" hx-push-url="true" class="navlnk navplay">Play</a>
+    <div class="navdiv"></div>
+    <a href="/shop" hx-get="/shop" hx-target="body" hx-push-url="true" class="navlnk navshop">Shop</a>
+    <div class="navdiv"></div>
+    <a href="/users" hx-get="/users" hx-target="body" hx-push-url="true" class="navlnk navusers">Users</a>
+    <div class="navdiv"></div>
+    <a href="/clans" hx-get="/clans" hx-target="body" hx-push-url="true" class="navlnk navclans">Clans</a>
+    <div class="navdiv"></div>
+    <a href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true" class="navlnk navforum">Forum</a>
+    <div class="navdiv"></div>
+    <a href="/upgrade" hx-get="/upgrade" hx-target="body" hx-push-url="true" class="navlnk navupg">Upgrade</a>
+    
+    {{if .IsLoggedIn}}
+        {{template "components/layout/usersidebar" .}}
+    {{else}}
+        <div class="sbar" style="justify-content: flex-end; width: auto; right: 15px; left: auto; gap: 15px;">
+            <a href="/register" hx-get="/register" hx-target="body" hx-push-url="true" class="navlnk" style="width: auto;">Register</a>
+            <div class="navdiv" style="height: 18px; margin: 0;"></div>
+            <a href="/login" hx-get="/login" hx-target="body" hx-push-url="true" class="navlnk" style="width: auto;">Login</a>
+        </div>
+    {{end}}
+</nav>
+<nav class="mobbot" aria-label="Mobile navigation">
+    <a href="/" hx-get="/" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/"}} aria-current="page"{{end}}>
+        <img src="/static/useful/icons/m/home.png" alt="">
+        <span>Home</span>
+    </a>
+    <a href="/play" hx-get="/play" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/play"}} aria-current="page"{{end}}>
+        <img src="/static/useful/icons/m/games.png" alt="">
+        <span>Games</span>
+    </a>
+    {{if .IsLoggedIn}}
+    <a href="/profile" hx-get="/profile" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/profile"}} aria-current="page"{{end}}>
+        <img src="/api/v1/avatar/headshot/{{.UserID}}.png" onerror="this.src='/static/useful/temp/pfp.png';" alt="" class="mobhead">
+        <span>Profile</span>
+    </a>
+    {{else}}
+    <a href="/login" hx-get="/login" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/login"}} aria-current="page"{{end}}>
+        <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
+        <span>Login</span>
+    </a>
+    {{end}}
+    <a href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/forum"}} aria-current="page"{{end}}>
+        <img src="/static/useful/icons/m/forum.png" alt="">
+        <span>Forum</span>
+    </a>
+    {{template "components/layout/mobilemore" .}}
+</nav>
+{{if .IsLoggedIn}}{{template "components/layout/notifications"}}{{end}}
+{{if .IsLoggedIn}}{{template "components/shop/gift_inbox"}}{{end}}
+{{end}}

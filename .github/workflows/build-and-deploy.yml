@@ -1,0 +1,160 @@
+name: Build and Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_SHA: ${{ github.sha }}
+
+jobs:
+  build:
+    name: Build website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      archive_sha256: ${{ steps.package.outputs.archive_sha256 }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build release binary
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o vertexia-frontend .
+
+      - name: Run tests
+        run: go test ./...
+
+      - name: Package release
+        id: package
+        run: |
+          tar -czf release.tar.gz vertexia-frontend views static assets
+          digest=$(sha256sum release.tar.gz)
+          echo "archive_sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload release artifact
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Deploy website
+    needs: build
+    if: vars.AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    permissions:
+      contents: read
+      actions: read
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST || 'beta2.vertexia.xyz' }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'root' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/www/wwwroot/beta1.vertexia.xyz/' }}
+      SERVICE_NAME: ${{ vars.SERVICE_NAME || 'vertexiafrontend' }}
+      HEALTH_URL: ${{ vars.HEALTH_URL || 'http://127.0.0.1:3000/' }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+    steps:
+      - name: Check out workflow files
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Verify deploy configuration
+        run: |
+          missing=""
+          if [ -z "$DEPLOY_SSH_KEY" ]; then missing="$missing secrets.DEPLOY_SSH_KEY"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Deploy is enabled (AUTO_DEPLOY) but configuration is missing:$missing — set these under Settings > Variables and Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+
+      - name: Set up SSH access
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keygen -y -P '' -f ~/.ssh/deploy_key
+          if [ -n "$SSH_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -T 10 -p "$DEPLOY_PORT" "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          fi
+          chmod 644 ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host vertexia-deploy
+            HostName $DEPLOY_HOST
+            Port $DEPLOY_PORT
+            User $DEPLOY_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 15
+            ServerAliveInterval 15
+            ServerAliveCountMax 3
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Prepare remote release directory
+        run: |
+          echo "Preparing the release directory over SSH ($DEPLOY_HOST:$DEPLOY_PORT)"
+          if ! timeout 45s ssh -n vertexia-deploy "mkdir -p '$DEPLOY_PATH'"; then
+            echo "::error::Could not prepare the release directory. Check SSH connectivity to DEPLOY_HOST and DEPLOY_PORT and the server's deploy path."
+            exit 1
+          fi
+
+      - name: Download and verify the release on the deploy server
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+          ARCHIVE_SHA256: ${{ needs.build.outputs.archive_sha256 }}
+        run: |
+          if [[ ! "$ARTIFACT_ID" =~ ^[0-9]+$ || ! "$ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::The build did not provide a release artifact ID and SHA-256 checksum."
+            exit 1
+          fi
+
+          # GitHub's signed download URL expires after one minute. Mint it just before running SSH.
+          download_url=$(curl --fail --silent --show-error --max-time 15 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            --output /dev/null --write-out '%{redirect_url}' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip")
+          if [[ "$download_url" != https://* ]]; then
+            echo "::error::GitHub did not return an HTTPS download URL for the release artifact."
+            exit 1
+          fi
+          echo "::add-mask::$download_url"
+
+          {
+            printf 'ARTIFACT_URL=%q\n' "$download_url"
+            cat .github/scripts/deploy_download.sh
+          } | timeout 13m ssh vertexia-deploy \
+            "DEPLOY_PATH='$DEPLOY_PATH' ARCHIVE_SHA256='$ARCHIVE_SHA256' bash -s"
+
+      - name: Activate release and verify health
+        run: |
+          ssh vertexia-deploy \
+            "DEPLOY_PATH='$DEPLOY_PATH' SERVICE_NAME='$SERVICE_NAME' HEALTH_URL='$HEALTH_URL' RELEASE_SHA='$RELEASE_SHA' bash -s" < .github/scripts/deploy_activate.sh

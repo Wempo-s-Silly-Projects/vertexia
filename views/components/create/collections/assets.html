@@ -1,0 +1,25 @@
+<div class="shp-grid" id="assetGrid">
+                    {{range .Assets}}
+                    <a class="shp-card" href="/create/assets/{{.ID}}/edit" title="Edit asset">
+                        <div class="avtitmimg{{if eq .Type "sound"}} avtitmico{{end}}">
+                            {{if eq .Type "image"}}
+                            <img src="/api/v1/assets/{{.ID}}/file?revision={{.FileRevision}}" alt="{{.Name}}" loading="lazy" class="avtldimg" onerror="this.src='/static/useful/temp/pfp.png';">
+                            {{else if eq .Type "sound"}}
+                            <i class="fa-solid fa-music"></i>
+                            {{else}}
+                            <img src="/api/v1/assets/{{.ID}}/render?revision={{.FileRevision}}" alt="{{.Name}}" loading="lazy" class="avtldimg" onerror="this.src='/static/useful/temp/pfp.png';">
+                            {{end}}
+                            <span class="avtitmbdg avtitmbdg-{{.ApprovalState}}">{{.ApprovalLabel}}</span>
+                        </div>
+                        <div class="avtitmmeta">
+                            <span class="avtitmnm">{{.Name}}</span>
+                            <span class="avtitmcr">{{.TypeName}} {{.CreatedAt.Format "Jan 02, 2006"}}</span>
+                        </div>
+                        {{if .ReviewNote}}
+                        <span class="avtitmnote">{{.ReviewNote}}</span>
+                        {{end}}
+                    </a>
+                    {{else}}
+                    <div class="feedemt" style="grid-column: 1 / -1;">You haven't uploaded any assets yet.</div>
+                    {{end}}
+                </div>

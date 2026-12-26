@@ -1,0 +1,434 @@
+.musform {
+    flex-shrink: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+}
+
+.mcard .feedinbox {
+    box-sizing: border-box !important;
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    width: 100% !important;
+    height: 52px !important;
+    flex-shrink: 0 !important;
+    background: var(--surface) !important;
+    border: var(--bd-soft) !important;
+    border-radius: var(--radius-lg) !important;
+    transition: border-color var(--dur-base) ease !important;
+}
+
+.mcard .feedinbox:focus-within {
+    border-color: var(--line-soft) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.mcard .feedin,
+.mcard .feedin:focus,
+.mcard .feedin:focus-visible,
+.mcard .feedin:active {
+    box-sizing: border-box !important;
+    position: absolute !important;
+    width: 100% !important;
+    height: 100% !important;
+    left: 0 !important;
+    top: 0 !important;
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding-left: 16px !important;
+    padding-right: 66px !important;
+    font-family: var(--font) !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    font-size: 18px !important;
+    line-height: 22px !important;
+    color: var(--ink) !important;
+    box-shadow: none !important;
+}
+
+.mcard .feedin::placeholder {
+    font-family: var(--font) !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    font-size: 18px !important;
+    line-height: 22px !important;
+    color: var(--line-soft) !important;
+}
+
+.mcard .feedsnd {
+    position: absolute !important;
+    width: 44px !important;
+    height: 44px !important;
+    right: 4px !important;
+    top: 2px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    border: none !important;
+    outline: none !important;
+    cursor: pointer !important;
+    transition: transform var(--dur-base) !important;
+    color: #000000 !important;
+    opacity: 0.25 !important;
+}
+
+.mcard .feedsnd:hover {
+    transform: scale(1.1) !important;
+    opacity: 0.5 !important;
+}
+
+.muslst {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    max-height: 320px !important;
+    overflow-y: auto !important;
+    padding-right: 4px !important;
+}
+
+.musitm {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    padding: 10px 12px !important;
+    background: var(--surface-raised) !important;
+    border: var(--bd-thick) !important;
+    border-radius: var(--radius-lg) !important;
+    transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease !important;
+}
+
+.musitm:hover {
+    background: var(--surface-raised-hover) !important;
+    border-color: var(--line) !important;
+}
+
+.musitm.active {
+    background: var(--accent-soft) !important;
+    border-color: var(--accent) !important;
+}
+
+.muscvr {
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: var(--radius-md) !important;
+    object-fit: cover !important;
+    flex-shrink: 0 !important;
+    background: var(--line) !important;
+}
+
+.musinf {
+    flex: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    min-width: 0 !important;
+}
+
+.musttl {
+    font-family: var(--font) !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    color: var(--ink) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.musart {
+    font-family: var(--font) !important;
+    font-size: 12px !important;
+    color: var(--muted) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+.msempty {
+    text-align: center !important;
+    color: var(--muted) !important;
+    font-family: var(--font) !important;
+    font-size: 13px !important;
+    padding: 30px 0 !important;
+}
+
+.musftr {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding-top: 10px !important;
+    border-top: 1px solid var(--line) !important;
+    flex-shrink: 0 !important;
+}
+
+.muslogo {
+    height: 22px !important;
+    width: auto !important;
+    max-width: 200px !important;
+    object-fit: contain !important;
+}
+
+.musplayer-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-top: 4px;
+}
+
+.musplayer-container[style*="display: none"],
+.musplayer-container[style*="display:none"] {
+    display: none !important;
+}
+
+.musplayer {
+    background: var(--surface-raised) !important;
+    border: var(--bd-thick) !important;
+    border-radius: var(--radius-lg) !important;
+    padding: 6px 10px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    flex-shrink: 0 !important;
+}
+
+.musplayer-cvr {
+    width: 28px !important;
+    height: 28px !important;
+    border-radius: var(--radius-xs) !important;
+    object-fit: cover !important;
+    flex-shrink: 0 !important;
+    background: var(--line) !important;
+}
+
+.musplayer-meta {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+    width: 110px !important;
+    flex-shrink: 0 !important;
+    min-width: 0 !important;
+}
+
+.musplayer-ttl {
+    font-family: var(--font) !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: var(--ink) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    line-height: 1.2 !important;
+}
+
+.musplayer-art {
+    font-family: var(--font) !important;
+    font-size: 10px !important;
+    color: var(--muted) !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    line-height: 1.2 !important;
+}
+
+.musplayer-plybtn {
+    background: transparent !important;
+    border: none !important;
+    font-size: 13px !important;
+    color: var(--ink) !important;
+    cursor: pointer !important;
+    opacity: 0.8 !important;
+    transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease, color var(--dur-fast) ease !important;
+    padding: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+}
+
+.musplayer-plybtn:hover {
+    opacity: 1 !important;
+    color: var(--accent) !important;
+    transform: scale(1.1) !important;
+}
+
+.musplayer-seek {
+    flex: 1 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+}
+
+.musplayer-time {
+    font-family: var(--font) !important;
+    font-size: 10px !important;
+    font-weight: 500 !important;
+    color: var(--muted) !important;
+    user-select: none !important;
+    min-width: 24px !important;
+    text-align: center !important;
+    flex-shrink: 0 !important;
+}
+
+.musplayer-barcnt {
+    flex: 1 !important;
+    min-width: 0 !important;
+    height: 6px !important;
+    background: rgba(61, 61, 61, 0.2) !important;
+    border: 1px solid rgba(61, 61, 61, 0.1) !important;
+    border-radius: var(--radius-xs) !important;
+    cursor: pointer !important;
+    position: relative !important;
+    overflow: hidden !important;
+}
+
+.musplayer-barfill {
+    display: block !important;
+    height: 100% !important;
+    width: 0%;
+    background: var(--grad-accent) !important;
+    box-shadow: var(--inset-sheen) !important;
+    border-radius: var(--radius-xs) !important;
+    transition: width 0.1s linear !important;
+}
+
+.musplayer-volbtn {
+    background: transparent !important;
+    border: none !important;
+    font-size: 13px !important;
+    color: var(--ink) !important;
+    cursor: pointer !important;
+    opacity: 0.7 !important;
+    transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease, color var(--dur-fast) ease !important;
+    padding: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+}
+
+.musplayer-volbtn:hover {
+    opacity: 1 !important;
+    color: var(--accent) !important;
+    transform: scale(1.1) !important;
+}
+
+.musplayer-removebtn {
+    background: transparent !important;
+    border: none !important;
+    font-size: 13px !important;
+    color: var(--danger) !important;
+    cursor: pointer !important;
+    opacity: 0.75 !important;
+    transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease !important;
+    padding: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    width: 24px !important;
+    height: 24px !important;
+}
+
+.musplayer-removebtn:hover {
+    opacity: 1 !important;
+    transform: scale(1.15) !important;
+}
+
+.musplayer-updatebtn {
+    align-self: center !important;
+    margin-top: 2px !important;
+}
+
+.musplybtn-sm {
+    background: transparent !important;
+    border: none !important;
+    font-size: 14px !important;
+    color: var(--ink) !important;
+    cursor: pointer !important;
+    opacity: 0.7 !important;
+    transition: opacity var(--dur-fast) ease, transform var(--dur-fast) ease, color var(--dur-fast) ease !important;
+    padding: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    width: 32px !important;
+    height: 32px !important;
+}
+
+.musplybtn-sm:hover {
+    opacity: 1 !important;
+    color: var(--accent) !important;
+    transform: scale(1.15) !important;
+}
+
+#profileMusicWidget .musplayer {
+    flex-wrap: wrap !important;
+    gap: 0 8px !important;
+    transition: padding var(--dur-med) var(--ease-smooth), gap var(--dur-med) var(--ease-smooth) !important;
+}
+
+#profileMusicWidget .musplayer:hover {
+    padding: 12px 14px !important;
+    gap: 10px 8px !important;
+}
+
+#profileMusicWidget .musplayer-cvr {
+    height: auto !important;
+    aspect-ratio: 1 / 1 !important;
+    transition: width var(--dur-med) var(--ease-smooth), border-radius var(--dur-med) var(--ease-smooth), box-shadow var(--dur-med) var(--ease-smooth) !important;
+}
+
+#profileMusicWidget .musplayer:hover .musplayer-cvr {
+    width: 100% !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: 0 4px 12px var(--shade) !important;
+}
+
+#profileMusicWidget .musplayer-meta {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+}
+
+#profileMusicWidget .musplayer-seek {
+    flex: 1 1 100% !important;
+    max-height: 0 !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    transition: max-height var(--dur-med) var(--ease-smooth), opacity var(--dur-base) ease, visibility var(--dur-med) !important;
+}
+
+#profileMusicWidget .musplayer:hover .musplayer-seek {
+    max-height: 32px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+#profileMusicWidget .musplayer-barcnt {
+    transition: height var(--dur-med) var(--ease-smooth), background-color var(--dur-med) var(--ease-smooth) !important;
+}
+
+#profileMusicWidget .musplayer:hover .musplayer-barcnt {
+    height: 10px !important;
+    border-radius: var(--radius-sm) !important;
+    background: rgba(61, 61, 61, 0.28) !important;
+}
+
+#profileMusicWidget .musplayer:hover .musplayer-barfill {
+    border-radius: 5px !important;
+}

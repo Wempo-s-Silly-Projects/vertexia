@@ -1,0 +1,46 @@
+{{if .IsLoggedIn}}
+<link rel="stylesheet" href="/static/css/dash.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/image-picker.css?v={{.AssetV}}">
+{{else}}
+<link rel="stylesheet" href="/static/css/land.css?v={{.AssetV}}">
+{{end}}
+<div class="wrap">
+    <div class="cont">
+        <div class="studs"></div>
+        <div class="bar">
+            {{if .IsLoggedIn}}
+            <span class="title">Home</span>
+            {{else}}
+            <span class="title">Landing</span>
+            {{end}}
+            <div class="pill">
+                <img src="/static/useful/icons/search.png" class="icon" alt="Search">
+                <input type="text" class="input" placeholder="search">
+            </div>
+            {{if .IsLoggedIn}}
+            <button hx-get="/profile" hx-target="body" hx-push-url="true" class="button generic">Profile</button>
+            {{else}}
+            <button hx-get="/login" hx-target="body" hx-push-url="true" class="button generic">Login</button>
+            {{end}}
+        </div>
+        <div class="pane">
+            {{if .IsLoggedIn}}
+            <div class="feedpg">
+                <div class="dashlay">
+                    <div class="dashl">
+                        {{template "components/dashboard/sidebar" .}}
+                    </div>
+                    <div class="dashr">
+                        {{if .Games}}
+                        {{template "components/dashboard/games" .}}
+                        {{end}}
+                        {{template "components/dashboard/feed" .}}
+                    </div>
+                </div>
+            </div>
+            {{else}}
+            {{template "components/landing/landing" .}}
+            {{end}}
+        </div>
+    </div>
+</div>

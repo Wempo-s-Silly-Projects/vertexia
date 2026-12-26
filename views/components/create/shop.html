@@ -1,0 +1,186 @@
+<div id="crt-shop" class="settabcntnt{{if eq .ActiveType "shop"}} active{{end}}">
+    <div class="tabcnt settabcnt crtshoptabs">
+        <div class="tablst">
+            <div class="tabind"></div>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "hat"}} active{{end}}" data-cat="hat" onclick="window.switchShopCategory('hat', event)">Hat</button>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "face"}} active{{end}}" data-cat="face" onclick="window.switchShopCategory('face', event)">Face</button>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "shirt"}} active{{end}}" data-cat="shirt" onclick="window.switchShopCategory('shirt', event)">Shirt</button>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "tshirt"}} active{{end}}" data-cat="tshirt" onclick="window.switchShopCategory('tshirt', event)">T-Shirt</button>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "pants"}} active{{end}}" data-cat="pants" onclick="window.switchShopCategory('pants', event)">Pants</button>
+            <button type="button" class="tabbtn{{if eq .ActiveCat "tool"}} active{{end}}" data-cat="tool" onclick="window.switchShopCategory('tool', event)">Tool</button>
+        </div>
+    </div>
+
+    <div class="crtform">
+        <div class="crtforml">
+            <div class="setcrd">
+                <h3 class="setttl" id="crtShopTitle">Create {{.ActiveCatName}}</h3>
+                <span class="setinf">Publish a new <strong id="crtShopCatName">{{.ActiveCatName}}</strong> to the VERTEXIA shop</span>
+                <form class="crtformel" hx-boost="false" action="javascript:void(0);" onsubmit="return window.submitShopItem(event)">
+                    <input type="hidden" id="crtShopCatInput" name="category" value="{{.ActiveCat}}">
+                    <input type="hidden" id="crtShopModelTransform" name="transform" value="">
+                    {{if or .CanCreateSpecialItems .ItemCreationClans}}
+                    <input type="hidden" name="csrf" value="{{.CSRF}}">
+                    {{end}}
+                    <div class="crtfld">
+                        <label class="crtlbl" for="crtShopName">Name</label>
+                        <div class="instk">
+                            <div class="instkrw">
+                                <div class="ttpcnt">
+                                    <div class="setinbox">
+                                        <input type="text" id="crtShopName" name="name" class="setin" placeholder="Name your item" required maxlength="60" autocomplete="off" oninput="window.updateShopPreviewName()">
+                                    </div>
+                                    <span class="ttptxt">Maximum of 60 characters</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="crtfld">
+                        <label class="crtlbl" for="crtShopDesc">Description</label>
+                        <div class="instk">
+                            <div class="instkrw">
+                                <div class="ttpcnt">
+                                    <div class="setareabox">
+                                        <textarea id="crtShopDesc" name="description" class="setarea" placeholder="Tell us about your item" maxlength="500"></textarea>
+                                    </div>
+                                    <span class="ttptxt">Maximum of 500 characters</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {{if .ItemCreationClans}}
+                    <div class="crtfld">
+                        <label class="crtlbl" id="crtShopCreatorLabel" for="crtShopCreatorButton">Publish as</label>
+                        <div class="glb-dropdown" id="crtShopCreatorDropdown">
+                            <button type="button" class="glb-dropdown-trigger" id="crtShopCreatorButton" aria-labelledby="crtShopCreatorLabel crtShopCreatorValue" aria-expanded="false" aria-controls="crtShopCreatorOptions" onclick="window.toggleGlobalDropdown('crtShopCreatorDropdown')">
+                                <span class="glb-dropdown-label" id="crtShopCreatorValue">Myself</span>
+                                <svg class="glb-dropdown-arrow" viewBox="0 0 292.4 292.4" aria-hidden="true">
+                                    <path fill="currentColor" d="M287 69.4a17.6 17.6 0 0 0-13-5.4H18.4c-5 0-9.3 1.8-12.9 5.4A17.6 17.6 0 0 0 0 82.2c0 5 1.8 9.3 5.4 12.9l128 127.9c3.6 3.6 7.8 5.4 12.8 5.4s9.2-1.8 12.8-5.4L287 95c3.5-3.5 5.4-7.8 5.4-12.8 0-5-1.9-9.2-5.4-12.8z"/>
+                                </svg>
+                            </button>
+                            <div class="glb-dropdown-menu" id="crtShopCreatorOptions">
+                                <button type="button" class="glb-dropdown-item active" data-value="" aria-pressed="true" onclick="window.selectGlobalDropdownOption('crtShopCreatorDropdown', this.dataset.value, this.textContent)">Myself</button>
+                                {{range .ItemCreationClans}}
+                                <button type="button" class="glb-dropdown-item" data-value="{{.ID}}" aria-pressed="false" onclick="window.selectGlobalDropdownOption('crtShopCreatorDropdown', this.dataset.value, this.textContent)">{{.Name}}</button>
+                                {{end}}
+                            </div>
+                            <input type="hidden" id="crtShopClan" name="clan_id" value="" onchange="window.updateShopPreviewCreator()">
+                        </div>
+                    </div>
+                    {{end}}
+                    <div class="crtfld">
+                        <label class="crtlbl" for="crtShopPrice">Price in Vertices</label>
+                        <div class="instk">
+                            <div class="instkrw">
+                                <div class="ttpcnt">
+                                    <div class="setinbox">
+                                        <input type="number" id="crtShopPrice" name="bucks" class="setin crtprice" placeholder="0" min="0" max="1000000">
+                                        <img src="/static/useful/icons/verticec.png" class="crtpriceico" alt="Vertices">
+                                    </div>
+                                    <span class="ttptxt">Set your price in Vertices, 0 for free</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="crtfld">
+                        <label class="crtlbl" for="crtShopTicketsPrice">Price in Tickets</label>
+                        <div class="instk">
+                            <div class="instkrw">
+                                <div class="ttpcnt">
+                                    <div class="setinbox">
+                                        <input type="number" id="crtShopTicketsPrice" name="bits" class="setin crtprice" placeholder="0" min="0" max="1000000">
+                                        <img src="/static/useful/icons/ticketc.png" class="crtpriceico" alt="Tickets">
+                                    </div>
+                                    <span class="ttptxt">Set your price in Tickets, 0 for free</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <label class="frmchkgrp crtcheck">
+                        <input type="checkbox" name="offsale" value="true">
+                        <span>Offsale</span>
+                    </label>
+                    {{if .CanPostShopToDiscord}}
+                    <div id="crtShopDiscordField"{{if not .ShopDiscordCategory}} hidden{{end}}>
+                        <label class="frmchkgrp crtcheck">
+                            <input type="checkbox" name="post_to_discord" value="true" checked{{if not .ShopDiscordCategory}} disabled{{end}}>
+                            <span>Post to Discord</span>
+                        </label>
+                    </div>
+                    {{end}}
+                    {{if .CanCreateSpecialItems}}
+                    <label class="frmchkgrp crtcheck">
+                        <input type="checkbox" id="crtShopSpecial" name="special" value="true" onchange="window.toggleShopSpecial(this)">
+                        <span>Special item</span>
+                    </label>
+                    <div class="crtfld" id="crtShopStockField" hidden>
+                        <label class="crtlbl" for="crtShopStock">Stock</label>
+                        <div class="setinbox">
+                            <input type="number" id="crtShopStock" name="stock" class="setin" min="1" max="{{.MaxSpecialStock}}" step="1" required disabled>
+                        </div>
+                        <span class="setinf">Owners can resell their numbered copies after the stock sells out.</span>
+                    </div>
+                    {{end}}
+                    <div class="crtfld">
+                        <label class="crtlbl" for="crtShopFile">Asset File</label>
+                        <div class="ttpcnt">
+                            <label class="crtupload" for="crtShopFile">
+                                <input type="file" id="crtShopFile" name="file" accept="image/png,image/jpeg" onchange="window.handleShopFile(event)" hidden>
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span class="crtupmsg" id="crtShopFileMsg">Choose a PNG or JPEG</span>
+                                <span class="crtupname" id="crtShopFileName"></span>
+                            </label>
+                            <span class="ttptxt">PNG or JPEG</span>
+                        </div>
+                        <div class="crtprog" id="crtShopFileProg" hidden>
+                            <div class="crtprogtrack"><div class="crtprogbar" id="crtShopFileProgBar"></div></div>
+                            <span class="crtprogtxt" id="crtShopFileProgTxt">Uploading… 0%</span>
+                        </div>
+                    </div>
+                    <div class="crtfld crt3dfld{{if or (eq .ActiveCat "hat") (eq .ActiveCat "tool")}} visible{{end}}" id="crtShopModelFld">
+                        <label class="crtlbl" for="crtShopModelFile">3D Model</label>
+                        <div class="ttpcnt">
+                            <label class="crtupload" for="crtShopModelFile">
+                                <input type="file" id="crtShopModelFile" name="model" accept=".obj" onchange="window.handleShopModelFile(event)" hidden>
+                                <i class="fa-solid fa-cube"></i>
+                                <span class="crtupmsg" id="crtShopModelMsg">Choose an OBJ</span>
+                                <span class="crtupname" id="crtShopModelName"></span>
+                            </label>
+                            <span class="ttptxt">OBJ with a PNG or JPEG texture</span>
+                        </div>
+                            <button type="button" class="primary hpyprim hpyinl hpysm crt3dbtn" id="crtShopModelViewBtn" onclick="if(window.openCreate3DPreview)window.openCreate3DPreview()" disabled>
+                                <span>Preview in 3D</span>
+                            </button>
+                            <div class="crtprog" id="crtShopModelProg" hidden>
+                                <div class="crtprogtrack"><div class="crtprogbar" id="crtShopModelProgBar"></div></div>
+                                <span class="crtprogtxt" id="crtShopModelProgTxt">Uploading… 0%</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap;">
+                        <button type="submit" class="primary hpyprim hpyinl hpysm" id="crtShopSubmitBtn">
+                            <span>Create Item</span>
+                        </button>
+                        <a href="/create/assets?tab=items" hx-get="/create/assets?tab=items" hx-target="body" hx-push-url="true" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;">
+                            <span>My Items</span>
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="crtformr">
+            <div class="setcrd crtprevcrd">
+                <h3 class="setttl">Preview</h3>
+                <span class="setinf">How your item will appear in the shop</span>
+                <div class="avtitm" id="crtShopPreview">
+                    <div class="avtitmimg">
+                        <img src="/static/useful/temp/pfp.png" alt="" class="avtldimg" id="crtShopPreviewImg" onerror="this.src='/static/useful/temp/pfp.png';">
+                    </div>
+                    <div class="avtitmmeta">
+                        <span class="avtitmnm" id="crtShopPreviewName">Untitled {{.ActiveCatName}}</span>
+                        <span class="avtitmcr">by <span id="crtShopPreviewCreator" data-username="{{.Username}}" data-user-id="{{.UserID}}" data-username-id="{{.UserID}}">{{.Username}}</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

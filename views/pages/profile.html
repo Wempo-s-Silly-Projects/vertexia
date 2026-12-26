@@ -1,0 +1,449 @@
+<link rel="stylesheet" href="/static/css/prof.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/avt.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/shop.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/play.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/clan.css?v={{.AssetV}}">
+<script>
+window.profileTabPanes = {
+    about: 'prfTabAbout',
+    games: 'prfTabGames',
+    shop: 'prfTabShop',
+    clans: 'prfTabClans',
+    inventory: 'prfTabInventory'
+};
+
+window.updateProfileTabIndicator = function() {
+    const indicator = document.querySelector('.prftabind');
+    const activeTab = document.querySelector('.prftabbtn.active');
+    if (indicator && activeTab) {
+        indicator.style.left = activeTab.offsetLeft + 'px';
+        indicator.style.width = activeTab.offsetWidth + 'px';
+        indicator.style.height = activeTab.offsetHeight + 'px';
+        indicator.style.top = activeTab.offsetTop + 'px';
+    }
+};
+
+window.switchProfilePane = function(tabName) {
+    const paneIds = window.profileTabPanes;
+    const activeId = paneIds[tabName] || paneIds.about;
+    for (const key of Object.keys(paneIds)) {
+        const pane = document.getElementById(paneIds[key]);
+        if (!pane) continue;
+        pane.style.display = paneIds[key] === activeId ? '' : 'none';
+    }
+    const activePane = document.getElementById(activeId);
+    if (activePane) {
+        activePane.classList.remove('prfpanefade');
+        void activePane.offsetWidth;
+        activePane.classList.add('prfpanefade');
+    }
+    if (tabName === 'shop' && typeof window.applyProfileShopView === 'function') {
+        window.applyProfileShopView();
+    }
+    if (tabName === 'inventory' && typeof window.applyProfileInventoryView === 'function') {
+        window.applyProfileInventoryView();
+    }
+    if (typeof window.updateWearingArrows === 'function') {
+        setTimeout(window.updateWearingArrows, 50);
+    }
+};
+
+window.switchProfileTab = function(tabName, event) {
+    if (event) {
+        event.preventDefault();
+    }
+    const tabs = Array.from(document.querySelectorAll('.prftabbtn'));
+    const clickedTab = event ? event.currentTarget : null;
+    if (!clickedTab) return;
+
+    if (clickedTab.classList.contains('active')) return;
+
+    window.switchProfilePane(tabName);
+
+    tabs.forEach(tab => tab.classList.remove('active'));
+    clickedTab.classList.add('active');
+
+    window.updateProfileTabIndicator();
+};
+
+window.toggleProfileAvatar = function(button) {
+    const avatar3d = document.getElementById('avatar3d');
+    const avatar2d = document.getElementById('avatar2d');
+    const show2d = avatar2d.hidden;
+
+    avatar2d.hidden = !show2d;
+    avatar3d.hidden = show2d;
+    button.querySelector('span').textContent = show2d ? 'Show 3D' : 'Show 2D';
+};
+</script>
+<div class="wrap">
+    <div class="cont">
+        <div class="studs"></div>
+        <div class="bar">
+            <span class="title">Profile</span>
+            <div class="pill">
+                <img src="/static/useful/icons/search.png" class="icon" alt="Search">
+                <input type="text" class="input" placeholder="search">
+            </div>
+            <div class="barbtns">
+                <button hx-get="/" hx-target="body" hx-push-url="true" class="button barbtn">Go back</button>
+            </div>
+        </div>
+        <div class="pane">
+            <div class="prfhdr">
+                {{if .Banner}}<div class="prfbnr" style="{{.Banner.Style}}{{if .BannerFilter}}{{.BannerFilter}}{{end}}"></div>{{end}}
+                <div class="prfinf{{if .BannerTextBg}} prftxtbg{{end}}"{{if .BannerTextBg}} style="{{.ProfileUser.TextBgStyle}}"{{end}}>
+                    <div class="prfavt">
+                        <img src="/api/v1/avatar/headshot/{{.ProfileUser.ID}}.png" onerror="this.src='/static/useful/temp/pfp.png';" alt="{{.ProfileUser.Username}}">
+                    </div>
+                    <div class="prfmeta">
+                        <h1 class="prfdn">
+                            {{if .WornClan}}{{template "components/clan/tag" .WornClan.TagInfo}}{{end}}
+                            <span data-username-id="{{.ProfileUser.ID}}">{{.ProfileUser.DisplayName}}</span>
+                            {{if .ProfileUser.Pronouns}}<span class="prfprn">({{.ProfileUser.Pronouns}})</span>{{end}}
+                            {{if ge .ProfileUser.Power 3}}
+                            <span class="ttpcnt prfbadge"><img src="/static/useful/icons/badge_admin.png" alt="Administrator"><span class="ttptxt">This user is an official VERTEXIA administrator!</span></span>
+                            {{end}}
+                            {{if eq .ProfileUser.Power 2}}
+                            <span class="ttpcnt prfbadge"><img src="/static/useful/icons/badge_mod.png" alt="Moderator"><span class="ttptxt">This user is a VERTEXIA moderator!</span></span>
+                            {{end}}
+                            {{if ge .FriendsCount 20}}
+                            <span class="ttpcnt prfbadge"><img src="/static/useful/icons/badge_friendly.png" alt="Friendly"><span class="ttptxt">This user has more than 20 friends!</span></span>
+                            {{end}}
+                            {{if .ProfileUser.CertifiedCreator}}
+                            <span class="ttpcnt prfbadge"><img src="/static/useful/icons/badge_creator.png" alt="Certified Creator"><span class="ttptxt">This user is a certified item creator!</span></span>
+                            {{end}}
+                            {{if .ProfileUser.ContributorBadge}}
+                            <span class="ttpcnt prfbadge"><img src="/static/useful/icons/badge_contributor.png" alt="Contributor"><span class="ttptxt">This user contributed to the official VERTEXIA repository!</span></span>
+                            {{end}}
+                        </h1>
+                        <span class="prfun" data-username-id="{{.ProfileUser.ID}}">@{{.ProfileUser.Username}}</span>
+                        <div class="prfsts">
+                            <a href="/friends/{{.ProfileUser.ID}}" hx-get="/friends/{{.ProfileUser.ID}}" hx-target="body" hx-push-url="true" class="prfst" style="text-decoration: none; color: inherit;">
+                                <strong>{{.FriendsCount}}</strong> Friends
+                            </a>
+                            <a href="/follows/{{.ProfileUser.ID}}?tab=followers" hx-get="/follows/{{.ProfileUser.ID}}?tab=followers" hx-target="body" hx-push-url="true" class="prfst" style="text-decoration: none; color: inherit;"><strong id="profileFollowersCount">{{.FollowersCount}}</strong> Followers</a>
+                            <a href="/follows/{{.ProfileUser.ID}}?tab=following" hx-get="/follows/{{.ProfileUser.ID}}?tab=following" hx-target="body" hx-push-url="true" class="prfst" style="text-decoration: none; color: inherit;"><strong>{{.FollowingCount}}</strong> Following</a>
+                        </div>
+                    </div>
+                </div>
+                {{template "components/profile/actions" .}}
+            </div>
+            <div class="prfbody">
+                {{if .ProfileBanned}}
+                <p class="prfban">This user has been banned from VERTEXIA!</p>
+                {{end}}
+                <div class="prftabcnt">
+                    <div class="prftablst">
+                        <div class="prftabind"></div>
+                        <button type="button" class="prftabbtn active" onclick="window.switchProfileTab('about', event)">About</button>
+                        <button type="button" class="prftabbtn" onclick="window.switchProfileTab('games', event)">Games</button>
+                        <button type="button" class="prftabbtn" onclick="window.switchProfileTab('shop', event)">Shop</button>
+                        <button type="button" class="prftabbtn" onclick="window.switchProfileTab('clans', event)">Clans</button>
+                        <button type="button" class="prftabbtn" onclick="window.switchProfileTab('inventory', event)">Inventory</button>
+                    </div>
+                </div>
+                <div class="prfcrd" id="prfTabAbout">
+                    <div class="prf-avatar-preview">
+                        <button type="button" class="primary hpyprim hpysm prf-avatar-toggle" aria-controls="avatar3d avatar2d" onclick="window.toggleProfileAvatar(this)">
+                            <span>Show 2D</span>
+                        </button>
+                        <div class="prfchrcrd" id="avatar3d" data-userid="{{.ProfileUser.ID}}"></div>
+                        <div class="prfchrcrd" id="avatar2d" hidden>
+                            <img src="/avatar/{{.ProfileUser.ID}}.png" class="prfchrimg" loading="lazy" onerror="this.onerror=null;this.src='/static/useful/temp/pfp.png';" alt="{{.ProfileUser.Username}}'s avatar">
+                        </div>
+                    </div>
+                    <div class="prfboxes-row">
+                        <div class="prfsec">
+                            <h2 class="prfboxttl">Currently Wearing</h2>
+                            <div class="prfbox-card prfwrngbox">
+                                {{if .Wearing}}
+                                <div class="prfwrngcar">
+                                    <button type="button" class="prfwrngarr" id="prfWearingLeft" onclick="if(window.scrollWearing)window.scrollWearing(-1)" aria-label="Scroll left">
+                                        <i class="fa-solid fa-chevron-left"></i>
+                                    </button>
+                                    <div class="prfwrngrow" id="prfWearingRow">
+                                        {{range .Wearing}}
+                                        {{template "components/shop/card" .}}
+                                        {{end}}
+                                    </div>
+                                    <button type="button" class="prfwrngarr" id="prfWearingRight" onclick="if(window.scrollWearing)window.scrollWearing(1)" aria-label="Scroll right">
+                                        <i class="fa-solid fa-chevron-right"></i>
+                                    </button>
+                                </div>
+                                {{else}}
+                                <p class="prfboxtxt">Nothing equipped.</p>
+                                {{end}}
+                                <div class="prfbodycolors">
+                                        <span class="prfbodycolorslbl">Body colors</span>
+                                        <div class="avtbody prfbodyfig">
+                                            <svg class="avtfig" width="180" height="238" viewBox="0 0 574 759" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <g clip-path="url(#prfbodyclip)">
+                                                <rect class="avtpart" y="183" width="133" height="281" rx="14" fill="{{.BodyLArm}}" data-tip="Left Arm {{.BodyLArm}}"></rect>
+                                                <rect class="avtpart" x="441" y="183" width="133" height="281" rx="14" fill="{{.BodyRArm}}" data-tip="Right Arm {{.BodyRArm}}"></rect>
+                                                <rect class="avtpart" x="294" y="478" width="133" height="281" rx="14" fill="{{.BodyRLeg}}" data-tip="Right Leg {{.BodyRLeg}}"></rect>
+                                                <rect class="avtpart" x="147" y="478" width="133" height="281" rx="14" fill="{{.BodyLLeg}}" data-tip="Left Leg {{.BodyLLeg}}"></rect>
+                                                <path class="avtpart" d="M377 88.5C377 167 367 177 288 177C209 177 199 167 199 88.5C199 10 209 0 288 0C367 0 377 10 377 88.5Z" fill="{{.BodyHead}}" data-tip="Head {{.BodyHead}}"></path>
+                                                <path class="avtpart" d="M399 183C412.199 183 418.799 183 422.899 187.101C427 191.201 427 197.801 427 211V436C427 449.199 427 455.799 422.899 459.899C418.799 464 412.199 464 399 464H175C161.801 464 155.201 464 151.101 459.899C147 455.799 147 449.199 147 436V211C147 197.801 147 191.201 151.101 187.101C155.201 183 161.801 183 175 183H202.232C205.126 183 206.573 183 207.979 183.066C211.715 183.242 209.283 183.025 212.991 183.513C214.387 183.696 222.355 185.128 238.29 187.99C251.666 190.393 268.19 191 288 191C307.81 191 324.334 190.393 337.71 187.99C353.645 185.128 361.613 183.696 363.009 183.513C366.717 183.025 364.285 183.242 368.021 183.066C369.427 183 370.874 183 373.768 183H399Z" fill="{{.BodyTorso}}" data-tip="Torso {{.BodyTorso}}"></path>
+                                            </g>
+                                            <defs>
+                                                <clipPath id="prfbodyclip">
+                                                    <rect width="574" height="759" fill="white"/>
+                                                </clipPath>
+                                            </defs>
+                                        </svg>
+                                            <span class="ttptxt prfbodytip" id="prfBodyTip"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="prfsec">
+                            <h2 class="prfboxttl">About</h2>
+                            <div class="prfbox-card prfabtbox">
+                                <p class="prfboxtxt">{{if .ProfileUser.Description}}{{.ProfileUser.Description}}{{else}}This user has no bio.{{end}}</p>
+                                {{if .ProfileUser.ParsedSocials}}
+                                <div class="prfscls">
+                                    {{range .ProfileUser.ParsedSocials}}
+                                    <div class="ttpcnt">
+                                        <a href="{{.URL}}" target="_blank" rel="noopener noreferrer" class="prfsclico" style="color: {{.Color}};">
+                                            <i class="{{.Icon}}"></i>
+                                        </a>
+                                        <span class="ttptxt">{{.Value}}</span>
+                                    </div>
+                                    {{end}}
+                                </div>
+                                {{end}}
+                                {{with .ProfileStats}}
+                                <dl class="prfstats">
+                                    {{if .JoinedLabel}}
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-calendar" aria-hidden="true"></i><span>Joined</span></dt>
+                                        <dd class="prfstatval">{{.JoinedLabel}}</dd>
+                                    </div>
+                                    {{end}}
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-signal" aria-hidden="true"></i><span>Status</span></dt>
+                                        <dd class="prfstatval prfstatpres{{if .IsOnline}} is-online{{end}}"><i class="fa-{{if .IsOnline}}solid{{else}}regular{{end}} fa-circle" aria-hidden="true"></i> {{.Status}}</dd>
+                                    </div>
+                                    {{if .LastOnline}}
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Last online</span></dt>
+                                        <dd class="prfstatval">{{.LastOnline}}</dd>
+                                    </div>
+                                    {{end}}
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span>Games</span></dt>
+                                        <dd class="prfstatval" title="{{.Games}} {{if eq .Games 1}}game{{else}}games{{end}}">{{.Games}}</dd>
+                                    </div>
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-eye" aria-hidden="true"></i><span>Game visits</span></dt>
+                                        <dd class="prfstatval" title="{{.GameVisits}} total game {{if eq .GameVisits 1}}visit{{else}}visits{{end}}">{{.GameVisitsLabel}}</dd>
+                                    </div>
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-comments" aria-hidden="true"></i><span>Forum threads</span></dt>
+                                        <dd class="prfstatval" title="{{.ForumThreads}} forum {{if eq .ForumThreads 1}}thread{{else}}threads{{end}}">{{.ForumThreadsLabel}}</dd>
+                                    </div>
+                                    <div class="prfstat">
+                                        <dt class="prfstatlbl"><i class="fa-solid fa-reply" aria-hidden="true"></i><span>Forum replies</span></dt>
+                                        <dd class="prfstatval" title="{{.ForumReplies}} forum {{if eq .ForumReplies 1}}reply{{else}}replies{{end}}">{{.ForumRepliesLabel}}</dd>
+                                    </div>
+                                </dl>
+                                {{end}}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="prfcrd" id="prfTabGames" style="display: none;">
+                    {{if .ProfileGames}}
+                    <div class="shp-grid" id="prfGamesGrid">
+                        {{range .ProfileGames}}
+                        {{template "components/games/card" .}}
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div class="prfbox-card">
+                        <p class="prfboxtxt">{{if .IsOwnProfile}}You haven't created any games yet.{{else}}This user hasn't created any games yet.{{end}}</p>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="prfcrd" id="prfTabShop" style="display: none;">
+                    {{if .UserShopItems}}
+                    <div class="prfshopcats" id="prfShopCats">
+                        <button type="button" class="shp-cat-item active" data-cat="all" onclick="window.filterProfileShop('all', event)">
+                            <i class="fa-solid fa-shapes"></i>
+                            <span>All</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="hat" onclick="window.filterProfileShop('hat', event)">
+                            <i class="fa-solid fa-hat-cowboy"></i>
+                            <span>Hats</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="faces" onclick="window.filterProfileShop('faces', event)">
+                            <i class="fa-solid fa-face-smile"></i>
+                            <span>Faces</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="shirts" onclick="window.filterProfileShop('shirts', event)">
+                            <i class="fa-solid fa-shirt"></i>
+                            <span>Shirts</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="tshirts" onclick="window.filterProfileShop('tshirts', event)">
+                            <i class="fa-solid fa-vest"></i>
+                            <span>T-Shirts</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="pants" onclick="window.filterProfileShop('pants', event)">
+                            <i><svg class="shp-pantsico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path fill="currentColor" d="M154.9 96.4C158.5 77.6 175 64 194.2 64L446.7 64C465.9 64 482.4 77.6 486 96.4L494.7 141.8L495.1 143.9L440.4 143.9C427.1 143.9 416.4 154.6 416.4 167.9C416.4 181.2 427.1 191.9 440.4 191.9L504.3 191.9L567.1 518.5C571.3 540.2 557.1 561.2 535.4 565.3L425.4 586.5C403.7 590.7 382.7 576.5 378.6 554.8L321.3 256.7C321.2 256.3 320.9 256 320.5 256C320.1 256 319.7 256.3 319.7 256.7L262.3 554.8C258.1 576.5 237.2 590.7 215.5 586.5L105.5 565.3C83.8 561.1 69.6 540.2 73.8 518.5L136.6 191.9L200.5 191.9C213.8 191.9 224.5 181.2 224.5 167.9C224.5 154.6 213.8 143.9 200.5 143.9L145.8 143.9L146.2 141.8L154.9 96.4z"/></svg></i>
+                            <span>Pants</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="gear" onclick="window.filterProfileShop('gear', event)">
+                            <i class="fa-solid fa-wrench"></i>
+                            <span>Gear</span>
+                        </button>
+                    </div>
+                    <div class="shp-grid" id="prfShopGrid">
+                        {{range .UserShopItems}}
+                        {{template "components/shop/card" .}}
+                        {{end}}
+                        <div class="prfbox-card prfshop-hide" id="prfShopEmpty" style="grid-column: 1 / -1;">
+                            <p class="prfboxtxt">No items in this category.</p>
+                        </div>
+                    </div>
+                    <div class="prfshoppag" id="prfShopPagination" hidden>
+                        <button type="button" class="prfshoppagbtn" id="prfShopPrev" onclick="window.changeProfileShopPage(-1)" aria-label="Previous page">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <span class="prfshoppaglbl" id="prfShopPageLbl">Page 1 of 1</span>
+                        <button type="button" class="prfshoppagbtn" id="prfShopNext" onclick="window.changeProfileShopPage(1)" aria-label="Next page">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    {{else}}
+                    <div class="prfbox-card">
+                        <p class="prfboxtxt">{{if .IsOwnProfile}}You haven't created any shop items yet.{{else}}This user hasn't created any shop items yet.{{end}}</p>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="prfcrd" id="prfTabClans" style="display: none;">
+                    {{if .ClansError}}
+                    <div class="feedemt">Clans could not be loaded. Please try again later.</div>
+                    {{else if .ProfileClans}}
+                    <div class="cln-grid">
+                        {{range .ProfileClans}}
+                        <div class="cln-card cln-mine-card">
+                            <a class="cln-mine-crestlink" href="/clans/{{.SlugPath}}" hx-get="/clans/{{.SlugPath}}" hx-target="body" hx-push-url="true" aria-label="View {{.Name}}">
+                                <div class="cln-crest">
+                                    <span class="cln-crtltr">{{.Letter}}</span>
+                                    {{if .HasIcon}}<img class="cln-crtimg" src="{{.IconURL}}" alt="" loading="lazy" onerror="this.remove();">{{end}}
+                                </div>
+                            </a>
+                            <span class="cln-nm">{{if .HasTag}}<span class="cln-tag" style="{{.TagStyle}}">{{.TagLabel}}</span>{{end}}{{.Name}}</span>
+                            <span class="cln-mb"><span class="cln-mbcount"><i class="fa-solid fa-user" aria-hidden="true"></i><span>{{.Members}}</span></span><span class="cln-state">{{.MemberRole}}</span></span>
+                        </div>
+                        {{end}}
+                    </div>
+                    {{else}}
+                    <div class="prfbox-card">
+                        <p class="prfboxtxt">{{if .IsOwnProfile}}You haven't joined any clans yet.{{else}}This user hasn't joined any clans yet.{{end}}</p>
+                    </div>
+                    {{end}}
+                </div>
+                <div class="prfcrd" id="prfTabInventory" style="display: none;">
+                    {{if .InventoryPrivate}}
+                    <div class="prfbox-card">
+                        <p class="prfboxtxt"><i class="fa-solid fa-lock gam-lock" title="Private inventory"></i>This user's inventory is private.</p>
+                    </div>
+                    {{else if .ProfileInventory}}
+                    <div class="prfshopcats" id="prfInvCats">
+                        <button type="button" class="shp-cat-item active" data-cat="all" onclick="window.filterProfileInventory('all', event)">
+                            <i class="fa-solid fa-shapes"></i>
+                            <span>All</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="hat" onclick="window.filterProfileInventory('hat', event)">
+                            <i class="fa-solid fa-hat-cowboy"></i>
+                            <span>Hats</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="faces" onclick="window.filterProfileInventory('faces', event)">
+                            <i class="fa-solid fa-face-smile"></i>
+                            <span>Faces</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="shirts" onclick="window.filterProfileInventory('shirts', event)">
+                            <i class="fa-solid fa-shirt"></i>
+                            <span>Shirts</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="tshirts" onclick="window.filterProfileInventory('tshirts', event)">
+                            <i class="fa-solid fa-vest"></i>
+                            <span>T-Shirts</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="pants" onclick="window.filterProfileInventory('pants', event)">
+                            <i><svg class="shp-pantsico" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path fill="currentColor" d="M154.9 96.4C158.5 77.6 175 64 194.2 64L446.7 64C465.9 64 482.4 77.6 486 96.4L494.7 141.8L495.1 143.9L440.4 143.9C427.1 143.9 416.4 154.6 416.4 167.9C416.4 181.2 427.1 191.9 440.4 191.9L504.3 191.9L567.1 518.5C571.3 540.2 557.1 561.2 535.4 565.3L425.4 586.5C403.7 590.7 382.7 576.5 378.6 554.8L321.3 256.7C321.2 256.3 320.9 256 320.5 256C320.1 256 319.7 256.3 319.7 256.7L262.3 554.8C258.1 576.5 237.2 590.7 215.5 586.5L105.5 565.3C83.8 561.1 69.6 540.2 73.8 518.5L136.6 191.9L200.5 191.9C213.8 191.9 224.5 181.2 224.5 167.9C224.5 154.6 213.8 143.9 200.5 143.9L145.8 143.9L146.2 141.8L154.9 96.4z"/></svg></i>
+                            <span>Pants</span>
+                        </button>
+                        <button type="button" class="shp-cat-item" data-cat="gear" onclick="window.filterProfileInventory('gear', event)">
+                            <i class="fa-solid fa-wrench"></i>
+                            <span>Gear</span>
+                        </button>
+                    </div>
+                    <div class="shp-grid" id="prfInvGrid">
+                        {{range .ProfileInventory}}
+                        <div class="shp-card" data-id="{{.ID}}" data-type="{{.Type}}">
+                            <div class="avtitmimg">
+                                <img src="/api/v1/avatar/shop/{{.Type}}/{{.ID}}" alt="{{.Name}}" loading="lazy" class="avtldimg" onerror="this.src='/static/useful/temp/pfp.png'; this.classList.add('ld');" onload="this.classList.add('ld');">
+                                {{if .IsEquipped}}<span class="avtitmbdg">Worn</span>{{end}}
+                            </div>
+                            <div class="avtitmmeta">
+                                <span class="avtitmnm">{{.Name}}</span>
+                                <span class="avtitmcr">by <span data-username-id="{{.CreatorUserID}}">{{.CreatorName}}</span></span>
+                            </div>
+                            <div class="shp-price-row">
+                                <span class="avtitmcr">{{.TypeName}}</span>
+                            </div>
+                        </div>
+                        {{end}}
+                        <div class="prfbox-card prfshop-hide" id="prfInvEmpty" style="grid-column: 1 / -1;">
+                            <p class="prfboxtxt">No items in this category.</p>
+                        </div>
+                    </div>
+                    <div class="prfshoppag" id="prfInvPagination" hidden>
+                        <button type="button" class="prfshoppagbtn" id="prfInvPrev" onclick="window.changeProfileInventoryPage(-1)" aria-label="Previous page">
+                            <i class="fa-solid fa-chevron-left"></i>
+                        </button>
+                        <span class="prfshoppaglbl" id="prfInvPageLbl">Page 1 of 1</span>
+                        <button type="button" class="prfshoppagbtn" id="prfInvNext" onclick="window.changeProfileInventoryPage(1)" aria-label="Next page">
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    {{else}}
+                    <div class="prfbox-card">
+                        <p class="prfboxtxt">{{if .IsOwnProfile}}You don't own any items yet.{{else}}This user doesn't own any items yet.{{end}}</p>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{if .ProfileMusicID}}
+<div id="profileMusicWidget" class="prf-music-widget" data-music-id="{{.ProfileMusicID}}" data-no-autoplay="{{.ViewerDisableAutoplay}}">
+    <div class="musplayer">
+        <img id="prfMusCover" src="" alt="" class="musplayer-cvr">
+        <div class="musplayer-meta">
+            <span id="prfMusTitle" class="musplayer-ttl">Loading track...</span>
+            <span id="prfMusArtist" class="musplayer-art">...</span>
+        </div>
+        <button type="button" id="prfMusPlayBtn" class="musplayer-plybtn" onclick="window.toggleProfileTrack()" title="Play/Pause">
+            <i id="prfMusPlayIcon" class="fa-solid fa-play"></i>
+        </button>
+        <button type="button" id="prfMusVolBtn" class="musplayer-volbtn" onclick="window.toggleMuteProfileTrack()" title="Mute/Unmute">
+            <i id="prfMusVolIcon" class="fa-solid fa-volume-high"></i>
+        </button>
+        <div class="musplayer-seek">
+            <span id="prfMusCurTime" class="musplayer-time">0:00</span>
+            <div class="musplayer-barcnt" onclick="window.seekProfileTrack(event)">
+                <div id="prfMusBarFill" class="musplayer-barfill"></div>
+            </div>
+            <span id="prfMusDurTime" class="musplayer-time">0:30</span>
+        </div>
+    </div>
+</div>
+{{end}}
+
+<script type="module" src="/static/js/profile/profile.js?v={{.AssetV}}"></script>

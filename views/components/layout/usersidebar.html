@@ -1,0 +1,89 @@
+<div class="sbar" data-navbar-user="{{.UserID}}" data-daily-reward-csrf="{{.CSRF}}">
+    <a href="/currency" hx-get="/currency" hx-target="body" hx-push-url="true" class="sbtn sbtnvrt" title="Exchange Vertices">
+        <img src="/static/useful/icons/vertice.png" class="sico" alt="Vertices">
+        <span class="navtxt" id="userVerticesCount" data-currency-balance="vertices">{{.Bucks}}</span>
+    </a>
+
+    <a href="/currency" hx-get="/currency" hx-target="body" hx-push-url="true" class="sbtn sbtntix" title="Exchange Tickets">
+        <img src="/static/useful/icons/tix.png" class="sico" alt="Tickets">
+        <span class="navtxt" data-currency-balance="tickets">{{.Bits}}</span>
+    </a>
+
+    <div class="navdiv sbardiv"></div>
+
+    <a href="/messages" hx-get="/messages" hx-target="body" hx-push-url="true" class="sbtn sbtnmsg"{{if .MessageLimit}} aria-current="page"{{end}}>
+        <img src="/static/useful/icons/messages.png" class="sico" alt="Messages">
+        <span class="navtxt" data-message-count>{{.UnreadMessageCount}}</span>
+    </a>
+
+    <a href="/trades" hx-get="/trades" hx-target="body" hx-push-url="true" class="sbtn sbtntrd"{{if eq .CurrentPath "/trades"}} aria-current="page"{{end}}>
+        <img src="/static/useful/icons/trade.png" class="sico" alt="Trades">
+        <span class="navtxt" data-trade-count>{{.PendingTradeCount}}</span>
+    </a>
+
+    <a href="/friends" hx-get="/friends" hx-target="body" hx-push-url="true" class="sbtn sbtnfrn">
+        <img src="/static/useful/icons/friends.png" class="sico" alt="Friends">
+        <span class="navtxt" data-friend-count>{{.PendingFriendRequestsCount}}</span>
+    </a>
+
+    <button class="pfpbtn sbtnpfp" onclick="toggleDropdown(event)" aria-expanded="false">
+        <img src="/api/v1/avatar/headshot/{{.UserID}}.png" onerror="this.src='/static/useful/temp/pfp.png';" class="pfpimg" alt="{{.Username}}">
+    </button>
+
+    <div id="userDropdown" class="udrop">
+        <a href="/profile" hx-get="/profile" hx-target="body" hx-push-url="true" class="dropusr">
+            <img src="/api/v1/avatar/headshot/{{.UserID}}.png" onerror="this.src='/static/useful/temp/pfp.png';" class="dropav" alt="">
+            <span class="dropusrtxt" data-username-id="{{.UserID}}">{{.Username}}</span>
+        </a>
+        {{if .ViewerClan}}
+        <a href="/clans/{{.ViewerClan.SlugPath}}" hx-get="/clans/{{.ViewerClan.SlugPath}}" hx-target="body" hx-push-url="true" class="dropitm"><i class="fa-solid fa-tag droptico"></i><span>{{.ViewerClan.TagLabel}} {{.ViewerClan.Name}}</span></a>
+        {{end}}
+        <div class="droplne"></div>
+        <a href="/avatar" hx-get="/avatar" hx-target="body" hx-push-url="true" class="dropitm"><img src="/static/useful/icons/avatar.svg" alt="" class="droptico"><span>Avatar</span></a>
+        <a href="/trades" class="dropitm"><img src="/static/useful/icons/trade.png" alt="" class="droptico"><span>Trades</span><span class="nav-trade-count" data-trade-count{{if not .PendingTradeCount}} hidden{{end}}>{{.PendingTradeCount}}</span></a>
+        <button type="button" class="dropitm" data-gift-open="receivedGifts" aria-haspopup="dialog"><img src="/static/useful/icons/gift.svg" alt="" class="droptico"><span>Gifts</span></button>
+        <a href="/create" hx-get="/create" hx-target="body" hx-push-url="true" class="dropitm"><img src="/static/useful/icons/hammer.svg" alt="" class="droptico"><span>Create</span></a>
+        <a href="/redeem" hx-get="/redeem" hx-target="body" hx-push-url="true" class="dropitm"><img src="/static/useful/icons/gift.svg" alt="" class="droptico"><span>Redeem</span></a>
+        <a href="/settings" hx-get="/settings" hx-target="body" hx-push-url="true" class="dropitm"><img src="/static/useful/icons/settings.svg" alt="" class="droptico"><span>Settings</span></a>
+        {{if .IsAdmin}}
+        <a href="/admin" hx-get="/admin" hx-target="body" hx-push-url="true" class="dropitm"><img src="/static/useful/icons/shield.svg" alt="" class="droptico"><span>Admin</span></a>
+        {{end}}
+        <div class="droplne"></div>
+        <a href="/logout" hx-get="/logout" hx-target="body" hx-push-url="true" class="dropitm droplgo"><img src="/static/useful/icons/off.png" alt="" class="droptico"><span>Log out</span></a>
+    </div>
+</div>
+
+<script>
+    function toggleDropdown(event) {
+        event.stopPropagation();
+        const dropdown = document.getElementById('userDropdown');
+        const pfpButton = document.querySelector('.pfpbtn');
+        const open = dropdown.classList.toggle('active');
+        pfpButton.classList.toggle('open', open);
+        pfpButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function closeDropdown() {
+        const dropdown = document.getElementById('userDropdown');
+        const pfpButton = document.querySelector('.pfpbtn');
+        if (dropdown && dropdown.classList.contains('active')) {
+            dropdown.classList.remove('active');
+            pfpButton.classList.remove('open');
+            pfpButton.setAttribute('aria-expanded', 'false');
+        }
+    }
+    document.getElementById('userDropdown').addEventListener('click', closeDropdown);
+    document.addEventListener('click', function(event) {
+        const dropdown = document.getElementById('userDropdown');
+        if (dropdown && dropdown.classList.contains('active')) {
+            const pfpButton = document.querySelector('.pfpbtn');
+            if (!dropdown.contains(event.target) && !pfpButton.contains(event.target)) {
+                closeDropdown();
+            }
+        }
+    });
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape') {
+            closeDropdown();
+        }
+    });
+</script>

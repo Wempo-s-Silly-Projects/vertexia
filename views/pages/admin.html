@@ -1,0 +1,690 @@
+<link rel="stylesheet" href="/static/css/forms.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/inputs.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/set.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/dash.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/frn.css?v={{.AssetV}}">
+<link rel="stylesheet" href="/static/css/admin.css?v={{.AssetV}}">
+<div class="wrap" hx-history="false">
+    <div class="cont">
+        <div class="studs"></div>
+        <div class="bar">
+            <span class="title">Admin</span>
+            <div class="pill">
+                <img src="/static/useful/icons/search.png" class="icon" alt="Search">
+                <input type="text" class="input" placeholder="search">
+            </div>
+            <div class="barbtns">
+                <button hx-get="/admin" hx-target="body" hx-push-url="true" class="button barbtn">Refresh</button>
+                <button hx-get="/" hx-target="body" hx-push-url="true" class="button barbtn">Go back</button>
+            </div>
+        </div>
+        <div class="pane">
+            <div class="frmlay">
+                <div class="frmmain adm-main">
+                    <div class="adm-main-tabs">
+                        <nav class="tablst adm-tab-list adm-main-tab-list" aria-label="Admin sections">
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "status"}} active{{end}}" aria-controls="tab-status"{{if eq .ActiveTab "status"}} aria-current="page"{{end}} onclick="window.switchAdminTab('status', event)">Status</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "servers"}} active{{end}}" aria-controls="tab-servers"{{if eq .ActiveTab "servers"}} aria-current="page"{{end}} onclick="window.switchAdminTab('servers', event)">Servers</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "users"}} active{{end}}" aria-controls="tab-users"{{if eq .ActiveTab "users"}} aria-current="page"{{end}} onclick="window.switchAdminTab('users', event)">Users</button>
+                            <a class="tabbtn adm-tab-link{{if eq .ActiveTab "reports"}} active{{end}}" href="/admin?tab=reports" hx-boost="false"{{if eq .ActiveTab "reports"}} aria-current="page"{{end}}>Reports</a>
+                            {{if .CanScrubContent}}<a class="tabbtn adm-tab-link" href="/admin/content" hx-boost="false">Scrub Content</a>{{end}}
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "assets"}} active{{end}}" aria-controls="tab-assets"{{if eq .ActiveTab "assets"}} aria-current="page"{{end}} onclick="window.switchAdminTab('assets', event)">Assets</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "shop"}} active{{end}}" aria-controls="tab-shop"{{if eq .ActiveTab "shop"}} aria-current="page"{{end}} onclick="window.switchAdminTab('shop', event)">Shop Items</button>
+                            {{if .CanViewEconomy}}<a class="tabbtn adm-tab-link{{if eq .ActiveTab "economy"}} active{{end}}" href="/admin?tab=economy" hx-boost="false"{{if eq .ActiveTab "economy"}} aria-current="page"{{end}}>Economy</a>{{end}}
+                            <a class="tabbtn adm-tab-link{{if eq .ActiveTab "vault"}} active{{end}}" href="/admin?tab=vault" hx-boost="false"{{if eq .ActiveTab "vault"}} aria-current="page"{{end}}>Vaulted Specials</a>
+                            <a class="tabbtn adm-tab-link{{if eq .ActiveTab "promocodes"}} active{{end}}" href="/admin?tab=promocodes" hx-boost="false"{{if eq .ActiveTab "promocodes"}} aria-current="page"{{end}}>Promo Codes</a>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "banners"}} active{{end}}" aria-controls="tab-banners"{{if eq .ActiveTab "banners"}} aria-current="page"{{end}} onclick="window.switchAdminTab('banners', event)">Banners</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "gamemedia"}} active{{end}}" aria-controls="tab-gamemedia"{{if eq .ActiveTab "gamemedia"}} aria-current="page"{{end}} onclick="window.switchAdminTab('gamemedia', event); window.fetchAdminGameMedia()">Game Media</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "clanmedia"}} active{{end}}" aria-controls="tab-clanmedia"{{if eq .ActiveTab "clanmedia"}} aria-current="page"{{end}} onclick="window.switchAdminTab('clanmedia', event)">Clan Media</button>
+                            <a class="tabbtn adm-tab-link{{if eq .ActiveTab "forumimages"}} active{{end}}" href="/admin?tab=forumimages" hx-boost="false" onclick="window.switchAdminTab('forumimages', event)"{{if eq .ActiveTab "forumimages"}} aria-current="page"{{end}}>Forum Images</a>
+                            <a class="tabbtn adm-tab-link{{if eq .ActiveTab "feedimages"}} active{{end}}" href="/admin?tab=feedimages" hx-boost="false" onclick="window.switchAdminTab('feedimages', event)"{{if eq .ActiveTab "feedimages"}} aria-current="page"{{end}}>Feed Images</a>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "logs"}} active{{end}}" aria-controls="tab-logs"{{if eq .ActiveTab "logs"}} aria-current="page"{{end}} onclick="window.switchAdminTab('logs', event)">Logs</button>
+                            <button type="button" class="tabbtn{{if eq .ActiveTab "filter"}} active{{end}}" aria-controls="tab-filter"{{if eq .ActiveTab "filter"}} aria-current="page"{{end}} onclick="window.switchAdminTab('filter', event)">Filter</button>
+                        </nav>
+
+                        <div class="settabvwp">
+                            <div id="tab-status" class="settabcntnt{{if eq .ActiveTab "status"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Server Status</h3>
+
+                                    <div class="adm-grid">
+                                        <div class="adm-card">
+                                            <div class="adm-cardhdr">
+                                                <h3 class="adm-cardttl">
+                                                    <i class="fa-solid fa-server"></i>
+                                                    <span>Runtime</span>
+                                                </h3>
+                                                <span class="adm-stat"><span class="adm-ind adm-ind-online"></span>Online</span>
+                                            </div>
+                                            <div class="adm-rowlst">
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Uptime</span>
+                                                    <span class="adm-val highlight" id="admUptime" data-start-time-ms="{{.StartTimeMs}}">{{.Uptime}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Started</span>
+                                                    <span class="adm-val">{{.StartTime}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Compiled</span>
+                                                    <span class="adm-val">{{.CompilationDate}}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="adm-card">
+                                            <div class="adm-cardhdr">
+                                                <h3 class="adm-cardttl">
+                                                    <i class="fa-solid fa-microchip"></i>
+                                                    <span>Performance</span>
+                                                </h3>
+                                            </div>
+                                            <div class="adm-rowlst">
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">CPU Cores</span>
+                                                    <span class="adm-val">{{.NumCPU}} Cores</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">CPU Usage</span>
+                                                    <span class="adm-val highlight" id="admCpuUsage">{{.CPUUsage}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">App RAM</span>
+                                                    <span class="adm-val" id="admMemAlloc">{{.MemAlloc}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">System RAM</span>
+                                                    <span class="adm-val" id="admMemSys">{{.MemSys}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Host RAM</span>
+                                                    <span class="adm-val" id="admHostMem">{{.SysMemUsed}} / {{.SysMemTotal}} ({{.SysMemPct}})</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Goroutines</span>
+                                                    <span class="adm-val" id="admGoroutines">{{.NumGoroutines}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">GC Cycles</span>
+                                                    <span class="adm-val" id="admGcCycles">{{.NumGC}}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="adm-card">
+                                            <div class="adm-cardhdr">
+                                                <h3 class="adm-cardttl">
+                                                    <i class="fa-solid fa-database"></i>
+                                                    <span>Database</span>
+                                                </h3>
+                                                {{if .DBConnected}}
+                                                <span class="adm-stat"><span class="adm-ind adm-ind-online"></span>Connected</span>
+                                                {{else}}
+                                                <span class="adm-stat"><span class="adm-ind adm-ind-offline"></span>Offline</span>
+                                                {{end}}
+                                            </div>
+                                            <div class="adm-rowlst">
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Max Conns</span>
+                                                    <span class="adm-val">{{.DBMaxOpen}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Open Conns</span>
+                                                    <span class="adm-val">{{.DBOpenConns}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Active and Idle</span>
+                                                    <span class="adm-val">{{.DBInUse}} active / {{.DBIdle}} idle</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Waits</span>
+                                                    <span class="adm-val">{{.DBWaitCount}} ({{.DBWaitDuration}})</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="adm-card">
+                                            <div class="adm-cardhdr">
+                                                <h3 class="adm-cardttl">
+                                                    <i class="fa-solid fa-cubes"></i>
+                                                    <span>Engine</span>
+                                                </h3>
+                                            </div>
+                                            <div class="adm-rowlst">
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Go Version</span>
+                                                    <span class="adm-val">{{.GoVersion}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">OS Arch</span>
+                                                    <span class="adm-val">{{.OSArch}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Total Users</span>
+                                                    <span class="adm-val highlight">{{.UserCount}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Games</span>
+                                                    <span class="adm-val">{{.GameCount}}</span>
+                                                </div>
+                                                <div class="adm-row">
+                                                    <span class="adm-lbl">Live Event</span>
+                                                    <span class="adm-val">{{if .LiveTimerActive}}<span class="adm-stat"><span class="adm-ind adm-ind-online"></span>On{{else}}Off{{end}}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-servers" class="settabcntnt{{if eq .ActiveTab "servers"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Game Servers</h3>
+
+                                    <div class="adm-rowlst" style="margin-bottom: 12px;">
+                                        <div class="adm-row"><span class="adm-lbl">Active servers</span><span class="adm-val highlight" id="admGsTotal">0</span></div>
+                                        <div class="adm-row"><span class="adm-lbl">Players in servers</span><span class="adm-val" id="admGsPlayers">0</span></div>
+                                        <div class="adm-row"><span class="adm-lbl">Ports</span><span class="adm-val" id="admGsPorts">—</span></div>
+                                        <div class="adm-row"><span class="adm-lbl">Binary</span><span class="adm-val" id="admGsBin">—</span></div>
+                                        <div class="adm-row"><span class="adm-lbl">Redis</span><span class="adm-val" id="admGsRedis">—</span></div>
+                                        <div class="adm-row"><span class="adm-lbl">Logs dir</span><span class="adm-val" id="admGsLogs">—</span></div>
+                                    </div>
+
+                                    <div class="adm-fltrbar">
+                                        <button type="button" class="primary hpyprim hpyinl hpysm" onclick="window.fetchAdminGServers()">
+                                            <span>Refresh</span>
+                                        </button>
+                                    </div>
+
+                                    <div id="admGsListContainer">
+                                        <div class="adm-grid" id="admGsGrid">
+                                            <div class="frnemt adm-emt">No active gameservers</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-users" class="settabcntnt{{if eq .ActiveTab "users"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Users</h3>
+
+                                    <div class="adm-fltrbar">
+                                        <div class="setinbox adm-searchbox">
+                                            <input type="text" id="admUserSearch" class="setin" placeholder="Search users" oninput="window.fetchAdminUsers(1)" autocomplete="off">
+                                        </div>
+                                        <div class="glb-dropdown adm-role-dropdown" id="admRoleDropdown">
+                                            <button type="button" class="glb-dropdown-trigger" id="admRoleTrigger" onclick="window.toggleGlobalDropdown('admRoleDropdown')">
+                                                <span id="admRoleLabel" class="glb-dropdown-label">All Roles</span>
+                                                <svg class="glb-dropdown-arrow" viewBox="0 0 292.4 292.4">
+                                                    <path fill="currentColor" d="M287 69.4a17.6 17.6 0 0 0-13-5.4H18.4c-5 0-9.3 1.8-12.9 5.4A17.6 17.6 0 0 0 0 82.2c0 5 1.8 9.3 5.4 12.9l128 127.9c3.6 3.6 7.8 5.4 12.8 5.4s9.2-1.8 12.8-5.4L287 95c3.5-3.5 5.4-7.8 5.4-12.8 0-5-1.9-9.2-5.5-12.8z"/>
+                                                </svg>
+                                            </button>
+                                            <div class="glb-dropdown-menu" id="admRoleMenu">
+                                                <div class="glb-dropdown-item active" data-value="-1" onclick="window.selectGlobalDropdownOption('admRoleDropdown', '-1', 'All Roles', window.onAdminRoleSelect)">All Roles</div>
+                                                {{range .RoleFilters}}
+                                                <div class="glb-dropdown-item" data-value="{{.Power}}" onclick="window.selectGlobalDropdownOption('admRoleDropdown', this.dataset.value, this.textContent, window.onAdminRoleSelect)">{{.Label}}</div>
+                                                {{end}}
+                                            </div>
+                                            <input type="hidden" id="admRoleFilter" value="-1">
+                                        </div>
+                                    </div>
+
+                                    <div id="admUserListContainer">
+                                        <div class="frngrd" id="admUsersGrid" data-csrf="{{.CSRF}}">
+                                            {{range .Users}}
+                                            <div class="frncrd">
+                                                <div class="frntop">
+                                                    <a href="/user/{{.ID}}" hx-get="/user/{{.ID}}" hx-target="body" hx-push-url="true" class="frnavt">
+                                                        <img src="/api/v1/avatar/headshot/{{.ID}}.png" onerror="this.src='/static/useful/temp/pfp.png';" alt="{{.Username}}">
+                                                    </a>
+                                                    <div class="frndtl">
+                                                        <a href="/user/{{.ID}}" hx-get="/user/{{.ID}}" hx-target="body" hx-push-url="true" class="frndn" data-username-id="{{.ID}}">{{.DisplayName}}</a>
+                                                        <span class="frnun"><span data-username-id="{{.ID}}">@{{.Username}}</span> #{{.ID}}</span>
+                                                    </div>
+                                                </div>
+                                                <div class="adm-crdmeta">
+                                                    <span class="adm-badge adm-badge-{{if eq .RoleName "head manager"}}head-manager{{else if eq .RoleName "vertexia-team"}}vertexia-team{{else}}{{.RoleName}}{{end}}">{{.RoleDisplay}}</span>
+                                                    <span>Joined {{.CreationDate}}</span>
+                                                </div>
+                                                <div class="frnact">
+                                                    <button type="button" class="primary hpyprim hpyinl hpysm" onclick="window.viewAdminUser({{.ID}})">
+                                                        <span>View User</span>
+                                                    </button>
+                                                </div>
+                                                {{if .PromotionRoles}}
+                                                <form class="frnact adm-promotion" method="post" action="/admin/users/{{.ID}}/promote" hx-boost="false"
+                                                    data-username="{{.Username}}" onsubmit="return confirm('Promote @' + this.dataset.username + ' to ' + this.elements.role.selectedOptions[0].textContent + '?')">
+                                                    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                                                    <select name="role" class="adm-select" aria-label="Role for @{{.Username}}" required>
+                                                        <option value="" selected disabled>Select role</option>
+                                                        {{range .PromotionRoles}}<option value="{{.Power}}">{{.Label}}</option>{{end}}
+                                                    </select>
+                                                    <button type="submit" class="primary hpywrn hpyinl hpysm" aria-label="Promote @{{.Username}}">
+                                                        <span>Promote</span>
+                                                    </button>
+                                                </form>
+                                                {{end}}
+                                            </div>
+                                            {{else}}
+                                            <div class="frnemt adm-emt">No users found</div>
+                                            {{end}}
+                                        </div>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admPgnTxt">Page 1 of 1</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admPrevBtn" onclick="window.fetchAdminUsers(currentAdminUserPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admNextBtn" onclick="window.fetchAdminUsers(currentAdminUserPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-reports" class="settabcntnt{{if eq .ActiveTab "reports"}} active{{end}}">
+                                {{if eq .ActiveTab "reports"}}{{template "components/admin/reports" .Reports}}{{end}}
+                            </div>
+                            {{if eq .ActiveTab "economy"}}
+                            <div id="tab-economy" class="settabcntnt active">
+                                {{template "components/admin/economy" .Economy}}
+                            </div>
+                            {{end}}
+                            {{if eq .ActiveTab "promocodes"}}
+                            <div id="tab-promocodes" class="settabcntnt active">
+                                {{template "components/admin/promo_codes" .}}
+                            </div>
+                            {{end}}
+                            {{if eq .ActiveTab "vault"}}
+                            <div id="tab-vault" class="settabcntnt active">
+                                {{template "components/admin/economy_vault" .EconomyVault}}
+                            </div>
+                            {{end}}
+
+                            <div id="tab-assets" class="settabcntnt{{if eq .ActiveTab "assets"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Asset Approvals</h3>
+
+                                    <div class="adm-fltrbar">
+                                        <div class="tablst adm-tab-list adm-category-tabs" role="group" aria-label="Asset categories">
+                                            <button type="button" class="tabbtn active" data-category="" aria-pressed="true" onclick="window.filterAdminAssetCategory('', event)">All</button>
+                                            <button type="button" class="tabbtn" data-category="image" aria-pressed="false" onclick="window.filterAdminAssetCategory('image', event)">Images</button>
+                                            <button type="button" class="tabbtn" data-category="mesh" aria-pressed="false" onclick="window.filterAdminAssetCategory('mesh', event)">Meshes</button>
+                                            <button type="button" class="tabbtn" data-category="sound" aria-pressed="false" onclick="window.filterAdminAssetCategory('sound', event)">Sounds</button>
+                                        </div>
+                                        <input type="hidden" id="admAssetFilter" value="">
+                                        <input type="hidden" name="csrf" value="{{.CSRF}}" id="admAssetsCsrf">
+                                    </div>
+                                    <div class="frminerr" id="admAssetReviewError" role="alert"></div>
+
+                                    <div id="admAssetListContainer">
+                                        <div class="adm-grid" id="admAssetsGrid">
+                                            {{range .Assets}}
+                                            <div class="adm-card" data-id="{{.ID}}" data-revision="{{.FileRevision}}">
+                                                <div class="adm-cardhdr">
+                                                    <h3 class="adm-cardttl">
+                                                        <i class="fa-solid {{if eq .Type "image"}}fa-image{{else if eq .Type "mesh"}}fa-cube{{else}}fa-music{{end}}"></i>
+                                                        <span>{{.Name}}</span>
+                                                    </h3>
+                                                    <span class="adm-badge adm-badge-{{.Type}}">{{.TypeName}}</span>
+                                                </div>
+                                                <div class="adm-rendcrd">
+                                                    {{if eq .Type "image"}}
+                                                    <img src="/api/v1/assets/{{.ID}}/file?revision={{.FileRevision}}" alt="{{.Name}}" class="adm-rendimg" loading="lazy" onerror="this.src='/static/useful/temp/pfp.png';">
+                                                    {{else if eq .Type "sound"}}
+                                                    <div class="adm-audio-wrap">
+                                                        <i class="fa-solid fa-music adm-audio-ico"></i>
+                                                        <audio controls src="/api/v1/assets/{{.ID}}/file?revision={{.FileRevision}}" class="adm-audio-player"></audio>
+                                                    </div>
+                                                    {{else}}
+                                                    <img src="/api/v1/assets/{{.ID}}/render?revision={{.FileRevision}}" alt="{{.Name}}" class="adm-rendimg" loading="lazy" onerror="this.src='/static/useful/temp/pfp.png';">
+                                                    <button type="button" class="adm-3d-toggle-btn" data-filepath="{{.FilePath}}" onclick="window.toggleAdminMesh3D({{.ID}}, this)" title="3D Preview">
+                                                        <i class="fa-solid fa-cube"></i>
+                                                        <span>3D</span>
+                                                    </button>
+                                                    {{end}}
+                                                </div>
+                                                <div class="adm-rowlst">
+                                                    <div class="adm-row"><span class="adm-lbl">Owner</span><span class="adm-val"><a href="/user/{{.UID}}" hx-get="/user/{{.UID}}" hx-target="body" hx-push-url="true" class="adm-owner-link" data-username-id="{{.UID}}">@{{.OwnerName}}</a></span></div>
+                                                    <div class="adm-row"><span class="adm-lbl">Submitted</span><span class="adm-val">{{.CreatedAt.Format "Jan 02, 2006 15:04"}}</span></div>
+                                                    {{if .Description}}
+                                                    <div class="adm-row"><span class="adm-lbl">Description</span><span class="adm-val">{{.Description}}</span></div>
+                                                    {{end}}
+                                                </div>
+                                                <div class="adm-modbtns">
+                                                    <button type="button" class="primary hpysuc hpyinl hpysm" onclick="window.reviewAdminAsset({{.ID}}, this.closest('.adm-card').dataset.revision, 'approve')">
+                                                        <span>Approve</span>
+                                                    </button>
+                                                    <button type="button" class="primary hpydng hpyinl hpysm" data-name="{{.Name}}" onclick="window.promptRejectAsset({{.ID}}, this.closest('.adm-card').dataset.revision, this.dataset.name)">
+                                                        <span>Reject</span>
+                                                    </button>
+                                                    <a href="/api/v1/assets/{{.ID}}/file?revision={{.FileRevision}}" target="_blank" rel="noopener" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;">
+                                                        <span>Download</span>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            {{else}}
+                                            <div class="frnemt adm-emt">No assets awaiting review</div>
+                                            {{end}}
+                                        </div>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admAssetsPgnTxt">Page 1 of {{.TotalAssetPages}}</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admAssetsPrevBtn" onclick="window.fetchAdminAssets(currentAdminAssetPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admAssetsNextBtn" onclick="window.fetchAdminAssets(currentAdminAssetPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-shop" class="settabcntnt{{if eq .ActiveTab "shop"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Shop Item Approvals</h3>
+
+                                    <div class="adm-fltrbar">
+                                        <div class="tablst adm-tab-list adm-category-tabs adm-shop-categories" role="group" aria-label="Shop item categories">
+                                            <button type="button" class="tabbtn active" data-category="" aria-pressed="true" onclick="window.filterAdminShopItemCategory('', event)">All</button>
+                                            <button type="button" class="tabbtn" data-category="hat" aria-pressed="false" onclick="window.filterAdminShopItemCategory('hat', event)">Hats</button>
+                                            <button type="button" class="tabbtn" data-category="faces" aria-pressed="false" onclick="window.filterAdminShopItemCategory('faces', event)">Faces</button>
+                                            <button type="button" class="tabbtn" data-category="shirts" aria-pressed="false" onclick="window.filterAdminShopItemCategory('shirts', event)">Shirts</button>
+                                            <button type="button" class="tabbtn" data-category="tshirts" aria-pressed="false" onclick="window.filterAdminShopItemCategory('tshirts', event)">T-Shirts</button>
+                                            <button type="button" class="tabbtn" data-category="pants" aria-pressed="false" onclick="window.filterAdminShopItemCategory('pants', event)">Pants</button>
+                                            <button type="button" class="tabbtn" data-category="gear" aria-pressed="false" onclick="window.filterAdminShopItemCategory('gear', event)">Gear</button>
+                                        </div>
+                                        <input type="hidden" id="admShopItemFilter" value="">
+                                        <input type="hidden" name="csrf" value="{{.CSRF}}" id="admShopCsrf">
+                                    </div>
+
+                                    <div class="frminerr" id="admShopReviewError" role="alert"></div>
+                                    <div id="admShopItemListContainer">
+                                        <div class="adm-grid" id="admShopItemsGrid">
+                                            {{range .ShopItems}}
+                                            <div class="adm-card" data-id="{{.ID}}" data-revision="{{.MediaRevision}}">
+                                                <div class="adm-cardhdr">
+                                                    <h3 class="adm-cardttl">
+                                                        <i class="fa-solid {{if eq .Type "faces"}}fa-face-smile{{else if or (eq .Type "shirts") (eq .Type "tshirts") (eq .Type "pants")}}fa-shirt{{else}}fa-cube{{end}}"></i>
+                                                        <span>{{.Name}}</span>
+                                                    </h3>
+                                                    <span class="adm-badge adm-badge-{{.Type}}">{{.TypeName}}</span>
+                                                </div>
+                                                <div class="adm-rendcrd">
+                                                    <img src="/avatar/shop/{{.Type}}/{{.ID}}?revision={{.MediaRevision}}" alt="{{.Name}}" class="adm-rendimg" loading="lazy" onerror="this.onerror=null;this.src='/static/useful/temp/pfp.png';">
+                                                </div>
+                                                <div class="adm-rowlst">
+                                                    <div class="adm-row"><span class="adm-lbl">Owner</span><span class="adm-val"><a href="{{.CreatorPath}}" hx-get="{{.CreatorPath}}" hx-target="body" hx-push-url="true" class="adm-owner-link"{{if eq .CreatorType "user"}} data-username-id="{{.CID}}"{{end}}>{{if eq .CreatorType "user"}}@{{end}}{{.CreatorName}}</a></span></div>
+                                                    <div class="adm-row"><span class="adm-lbl">Submitted</span><span class="adm-val">{{if .MediaRevision}}{{.UpdatedAt.Format "Jan 02, 2006 15:04"}}{{else}}{{.CreatedAt.Format "Jan 02, 2006 15:04"}}{{end}}</span></div>
+                                                    <div class="adm-row"><span class="adm-lbl">Price</span><span class="adm-val">{{if and (eq .Bucks 0) (eq .Bits 0)}}Free{{else}}{{if gt .Bucks 0}}{{.Bucks}} Vertices{{end}}{{if and (gt .Bucks 0) (gt .Bits 0)}} + {{end}}{{if gt .Bits 0}}{{.Bits}} Tickets{{end}}{{end}}</span></div>
+                                                    {{if .Description}}
+                                                    <div class="adm-row"><span class="adm-lbl">Description</span><span class="adm-val">{{.Description}}</span></div>
+                                                    {{end}}
+                                                </div>
+                                                <div class="adm-modbtns">
+                                                    <button type="button" class="primary hpysuc hpyinl hpysm" onclick="window.reviewAdminShopItem({{.ID}}, 'approve', this.closest('.adm-card').dataset.revision)">
+                                                        <span>Approve</span>
+                                                    </button>
+                                                    <button type="button" class="primary hpydng hpyinl hpysm" onclick="window.promptRejectShopItem(this)">
+                                                        <span>Reject</span>
+                                                    </button>
+                                                    <a href="/create/items/{{.ID}}/edit" class="primary hpyprim hpyinl hpysm"><span>Edit</span></a>
+                                                    <a href="/shop/item/{{.ID}}" target="_blank" rel="noopener" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;">
+                                                        <span>View</span>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            {{else}}
+                                            <div class="frnemt adm-emt">No shop items awaiting review</div>
+                                            {{end}}
+                                        </div>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admShopItemsPgnTxt">Page 1 of {{.TotalShopItemPages}}</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admShopItemsPrevBtn" onclick="window.fetchAdminShopItems(currentAdminShopItemPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admShopItemsNextBtn" onclick="window.fetchAdminShopItems(currentAdminShopItemPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-banners" class="settabcntnt{{if eq .ActiveTab "banners"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Profile Banner Approvals</h3>
+
+                                    <div class="adm-fltrbar">
+                                        <input type="hidden" name="csrf" value="{{.CSRF}}" id="admBannerCsrf">
+                                    </div>
+
+                                    <div id="admBannerListContainer">
+                                        <div class="adm-grid" id="admBannersGrid">
+                                            {{range .Banners}}
+                                            <div class="adm-card" data-id="{{.ID}}">
+                                                <div class="adm-cardhdr">
+                                                    <h3 class="adm-cardttl">
+                                                        <i class="fa-solid fa-image"></i>
+                                                        <span>{{.TypeName}} Banner</span>
+                                                    </h3>
+                                                    <span class="adm-badge adm-badge-image">{{.TypeName}}</span>
+                                                </div>
+                                                <div style="width:100%;aspect-ratio:16/5;border-radius:var(--radius-md);border:var(--bd-hair);background:var(--surface);box-sizing:border-box;{{.Style}}"></div>
+                                                <div class="adm-rowlst">
+                                                    <div class="adm-row"><span class="adm-lbl">Owner</span><span class="adm-val"><a href="/user/{{.UserID}}" hx-get="/user/{{.UserID}}" hx-target="body" hx-push-url="true" class="adm-owner-link" data-username-id="{{.UserID}}">@{{.Username}}</a></span></div>
+                                                    <div class="adm-row"><span class="adm-lbl">Submitted</span><span class="adm-val">{{.CreatedAt.Format "Jan 02, 2006 15:04"}}</span></div>
+                                                </div>
+                                                <div class="adm-modbtns">
+                                                    <button type="button" class="primary hpysuc hpyinl hpysm" onclick="window.reviewAdminBanner({{.ID}}, 'approve')">
+                                                        <span>Approve</span>
+                                                    </button>
+                                                    <button type="button" class="primary hpydng hpyinl hpysm" onclick="window.promptRejectBanner({{.ID}}, '{{.Username}}')">
+                                                        <span>Reject</span>
+                                                    </button>
+                                                    <a href="/user/{{.UserID}}" target="_blank" rel="noopener" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;">
+                                                        <span>View</span>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            {{else}}
+                                            <div class="frnemt adm-emt">No banners awaiting review</div>
+                                            {{end}}
+                                        </div>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admBannersPgnTxt">Page 1 of {{.TotalBannerPages}}</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admBannersPrevBtn" onclick="window.fetchAdminBanners(currentAdminBannerPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admBannersNextBtn" onclick="window.fetchAdminBanners(currentAdminBannerPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-forumimages" class="settabcntnt{{if eq .ActiveTab "forumimages"}} active{{end}}">
+                                <span class="adm-image-queue-status setinf" role="status"></span>
+                                <div data-admin-image-queue>
+                                    {{if eq .ActiveTab "forumimages"}}{{template "components/admin/forum_images" .ForumImages}}{{end}}
+                                </div>
+                            </div>
+
+                            <div id="tab-feedimages" class="settabcntnt{{if eq .ActiveTab "feedimages"}} active{{end}}">
+                                <span class="adm-image-queue-status setinf" role="status"></span>
+                                <div data-admin-image-queue>
+                                    {{if eq .ActiveTab "feedimages"}}{{template "components/admin/feed_images" .FeedImages}}{{end}}
+                                </div>
+                            </div>
+
+                            <div id="tab-gamemedia" class="settabcntnt{{if eq .ActiveTab "gamemedia"}} active{{end}}"><div class="setcrd"><h3 class="setttl">Game Icon &amp; Thumbnail Approvals</h3><input type="hidden" id="admGameMediaCsrf" value="{{.CSRF}}"><div class="adm-grid" id="admGameMediaGrid"></div></div></div>
+
+                            <div id="tab-clanmedia" class="settabcntnt{{if eq .ActiveTab "clanmedia"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Clan Icon &amp; Banner Approvals</h3>
+
+                                    <div class="adm-fltrbar">
+                                        <input type="hidden" name="csrf" value="{{.CSRF}}" id="admClanMediaCsrf">
+                                    </div>
+
+                                    <div id="admClanMediaListContainer">
+                                        <div class="adm-grid" id="admClanMediaGrid">
+                                            {{range .ClanMedia}}
+                                            <div class="adm-card" data-id="{{.ID}}">
+                                                <div class="adm-cardhdr">
+                                                    <h3 class="adm-cardttl">
+                                                        <i class="fa-solid fa-users"></i>
+                                                        <span>{{.Name}}</span>
+                                                    </h3>
+                                                </div>
+                                                {{if .HasPendingBanner}}
+                                                <div class="adm-clnmedia-banner">
+                                                    <img src="{{.PendingBannerURL}}" alt="Pending banner" loading="lazy">
+                                                </div>
+                                                {{end}}
+                                                {{if .HasPendingIcon}}
+                                                <div class="adm-clnmedia-icon">
+                                                    <img src="{{.PendingIconURL}}" alt="Pending icon" loading="lazy">
+                                                </div>
+                                                {{end}}
+                                                <div class="adm-rowlst">
+                                                    <div class="adm-row"><span class="adm-lbl">Owner</span><span class="adm-val"><a href="/user/{{.OwnerID}}" hx-get="/user/{{.OwnerID}}" hx-target="body" hx-push-url="true" class="adm-owner-link" data-username-id="{{.OwnerID}}">@{{.OwnerName}}</a></span></div>
+                                                </div>
+                                                <div class="adm-modbtns">
+                                                    {{if .HasPendingIcon}}
+                                                    <button type="button" class="primary hpysuc hpyinl hpysm" onclick="window.reviewAdminClanMedia({{.ID}}, 'icon', 'approve')">
+                                                        <span>Approve icon</span>
+                                                    </button>
+                                                    <button type="button" class="primary hpydng hpyinl hpysm" data-name="{{.Name}}" onclick="window.promptRejectClanMedia({{.ID}}, 'icon', this.dataset.name)">
+                                                        <span>Reject icon</span>
+                                                    </button>
+                                                    {{end}}
+                                                    {{if .HasPendingBanner}}
+                                                    <button type="button" class="primary hpysuc hpyinl hpysm" data-banner="{{.PendingBannerURL}}" onclick="window.reviewAdminClanMedia({{.ID}}, 'banner', 'approve', this.dataset.banner)">
+                                                        <span>Approve banner</span>
+                                                    </button>
+                                                    <button type="button" class="primary hpydng hpyinl hpysm" data-name="{{.Name}}" data-banner="{{.PendingBannerURL}}" onclick="window.promptRejectClanMedia({{.ID}}, 'banner', this.dataset.name, this.dataset.banner)">
+                                                        <span>Reject banner</span>
+                                                    </button>
+                                                    {{end}}
+                                                    <a href="/clans/{{.SlugPath}}" target="_blank" rel="noopener" class="primary hpyinf hpyinl hpysm" style="text-decoration: none;">
+                                                        <span>View</span>
+                                                    </a>
+                                                </div>
+                                            </div>
+                                            {{else}}
+                                            <div class="frnemt adm-emt">No clan art awaiting review</div>
+                                            {{end}}
+                                        </div>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admClanMediaPgnTxt">Page 1 of {{.TotalClanMediaPages}}</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admClanMediaPrevBtn" onclick="window.fetchAdminClanMedia(currentAdminClanMediaPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admClanMediaNextBtn" onclick="window.fetchAdminClanMedia(currentAdminClanMediaPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-logs" class="settabcntnt{{if eq .ActiveTab "logs"}} active{{end}}">
+                                <div class="setcrd">
+                                    <h3 class="setttl">Logs</h3>
+
+                                    <div class="adm-tblcnt">
+                                        <table class="adm-usrtbl">
+                                            <thead>
+                                                <tr>
+                                                    <th>ID</th>
+                                                    <th>Admin</th>
+                                                    <th>Action</th>
+                                                    <th>Target</th>
+                                                    <th>Reason</th>
+                                                    <th>Status</th>
+                                                    <th>Date</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="admLogsBody">
+                                                {{range .Logs}}
+                                                <tr>
+                                                    <td>#{{.ID}}</td>
+                                                    <td>{{.AdminName}}</td>
+                                                    <td><strong class="adm-act">{{.ActionLabel}}</strong></td>
+                                                    <td>@{{.TargetName}} #{{.UID}}</td>
+                                                    <td>{{.Reason}}</td>
+                                                    <td>
+                                                        {{if eq .Status "active"}}
+                                                        <span class="adm-stat"><span class="adm-ind adm-ind-offline"></span>{{.StatusLabel}}</span>
+                                                        {{else}}
+                                                        <span class="adm-stat"><span class="adm-ind adm-ind-online"></span>{{.StatusLabel}}</span>
+                                                        {{end}}
+                                                    </td>
+                                                    <td>{{.CreationDate.Format "Jan 02, 2006 15:04"}}</td>
+                                                </tr>
+                                                {{else}}
+                                                <tr>
+                                                    <td colspan="7" class="adm-tblemt">No admin actions logged</td>
+                                                </tr>
+                                                {{end}}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="adm-pgncnt">
+                                        <span class="adm-pgntxt" id="admLogsPgnTxt">Page 1 of {{.TotalLogPages}}</span>
+                                        <div class="adm-pgnbtns">
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admLogsPrevBtn" onclick="window.fetchAdminLogs(currentAdminLogsPage - 1)" disabled>
+                                                <span>Prev</span>
+                                            </button>
+                                            <button type="button" class="primary hpyprim hpyinl hpysm" id="admLogsNextBtn" onclick="window.fetchAdminLogs(currentAdminLogsPage + 1)">
+                                                <span>Next</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="tab-filter" class="settabcntnt{{if eq .ActiveTab "filter"}} active{{end}}">
+                                <div class="setcrd">
+                                    <div class="persrow">
+                                        <h3 class="setttl" id="filterEnabledLabel">Site-wide text filter</h3>
+                                        <label class="tgl">
+                                            <input type="checkbox" role="switch" id="filterEnabled" aria-labelledby="filterEnabledLabel" aria-describedby="filterSettingsStatus" data-csrf="{{.CSRF}}"{{if and .FilterSettingsReady .FilterEnabled}} checked{{end}}{{if not (and .CanManageFilter .FilterSettingsReady)}} disabled{{end}}>
+                                            <span class="tgltrack"><span class="tglknob"></span></span>
+                                        </label>
+                                    </div>
+                                    <div id="filterSettingsStatus" class="adm-filter-status" role="status" aria-live="polite">{{if not .FilterSettingsReady}}Filter settings are unavailable.{{else if not .CanManageFilter}}Head Managers and above can change this setting.{{end}}</div>
+                                    {{if not .FilterReady}}
+                                    <div class="adm-filter-alert">TypeSafe is unavailable. The filter requires a configured TypeSafe service.</div>
+                                    {{end}}
+                                </div>
+                                {{template "components/admin/filter_tester" .}}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/elements/modal.js?v={{.AssetV}}"></script>
+<script src="/static/js/admin/admin.js?v={{.AssetV}}"></script>

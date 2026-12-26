@@ -1,0 +1,101 @@
+<link rel="stylesheet" href="/static/css/forms.css?v={{.AssetV}}">
+<div class="wrap">
+    <div class="cont">
+        <div class="studs"></div>
+        <div class="bar">
+            <span class="title">Register</span>
+            <div class="pill">
+                <img src="/static/useful/icons/search.png" class="icon" alt="Search">
+                <input type="text" class="input" placeholder="search">
+            </div>
+            <div class="barbtns">
+                <button hx-get="/login" hx-target="body" hx-push-url="true" class="button barbtn">Login</button>
+                <button hx-get="/" hx-target="body" hx-push-url="true" class="button barbtn">Go back</button>
+            </div>
+        </div>
+        <div class="pane">
+            <div class="frmlay">
+                <div class="frmmain">
+                    <h2 class="frmttl">Create Account</h2>
+                    <form action="/register" method="POST" hx-boost="false">
+                        {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
+                        <div hidden>
+                            <label>Leave this field blank<input type="text" name="contact_website" autocomplete="off" tabindex="-1"></label>
+                        </div>
+                        {{if eq .ErrorField "form"}}
+                        <div class="frmgrp">
+                            <span class="frminerr visible" role="alert">{{.Error}}</span>
+                        </div>
+                        {{end}}
+                        <div class="frmgrp">
+                            <div class="frmincnt">
+                                <input type="text" name="username" class="frmin{{if eq .ErrorField "username"}} inerr{{end}}" placeholder="Username" aria-label="Username" autocomplete="username" value="{{.RegistrationUsername}}" required minlength="3" maxlength="25" pattern="[A-Za-z0-9]{3,25}" title="3-25 alphanumeric characters"{{if eq .ErrorField "username"}} aria-invalid="true" aria-describedby="registrationUsernameError"{{end}}>
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <span class="frmhlp">3-25 alphanumeric characters</span>
+                            {{if eq .ErrorField "username"}}<span id="registrationUsernameError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div class="frmgrp">
+                            <div class="frmincnt">
+                                <input type="email" name="email" class="frmin{{if eq .ErrorField "email"}} inerr{{end}}" placeholder="Email" aria-label="Email" autocomplete="email" value="{{.Email}}" required maxlength="254"{{if eq .ErrorField "email"}} aria-invalid="true" aria-describedby="registrationEmailError"{{end}}>
+                                <i class="fa-solid fa-envelope"></i>
+                            </div>
+                            <span class="frmhlp">Used for account recovery</span>
+                            {{if eq .ErrorField "email"}}<span id="registrationEmailError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div class="frmgrp">
+                            <div class="frmincnt">
+                                <input type="password" name="password" class="frmin{{if eq .ErrorField "password"}} inerr{{end}}" placeholder="Password" aria-label="Password" autocomplete="new-password" required minlength="8" maxlength="1024"{{if eq .ErrorField "password"}} aria-invalid="true" aria-describedby="registrationPasswordError"{{end}}>
+                                <i class="fa-solid fa-key"></i>
+                            </div>
+                            <span class="frmhlp">Min 8 characters</span>
+                            {{if eq .ErrorField "password"}}<span id="registrationPasswordError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div class="frmgrp">
+                            <div class="frmincnt">
+                                <input type="password" name="password_confirm" class="frmin{{if eq .ErrorField "password_confirm"}} inerr{{end}}" placeholder="Confirm Password" aria-label="Confirm Password" autocomplete="new-password" required maxlength="1024"{{if eq .ErrorField "password_confirm"}} aria-invalid="true" aria-describedby="registrationPasswordConfirmError"{{end}}>
+                                <i class="fa-solid fa-key"></i>
+                            </div>
+                            {{if eq .ErrorField "password_confirm"}}<span id="registrationPasswordConfirmError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div class="frmgrp">
+                            <label class="frmchkgrp">
+                                <input type="checkbox" name="age_confirmed" value="1" required{{if .AgeConfirmed}} checked{{end}}{{if eq .ErrorField "age_confirmed"}} aria-invalid="true" aria-describedby="registrationAgeError"{{end}}>
+                                <span>I am at least 14 years old.</span>
+                            </label>
+                            {{if eq .ErrorField "age_confirmed"}}<span id="registrationAgeError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div class="frmgrp">
+                            <label class="frmchkgrp">
+                                <input type="checkbox" name="terms_accepted" value="1" required{{if .TermsAccepted}} checked{{end}}{{if eq .ErrorField "terms_accepted"}} aria-invalid="true" aria-describedby="registrationTermsError"{{end}}>
+                                <span>I agree to the <a href="/tos" target="_blank" rel="noopener">Terms of Service</a>.</span>
+                            </label>
+                            {{if eq .ErrorField "terms_accepted"}}<span id="registrationTermsError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                            <a class="frmsbarlnk" href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
+                        </div>
+                        <div class="frmgrp frmbotcheck">
+                            <altcha-widget challengeurl="/api/v1/altcha" hidelogo="true"></altcha-widget>
+                            {{if eq .ErrorField "captcha"}}<span class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
+                        </div>
+                        <div>
+                            <button type="submit" class="primary frmsubmit">
+                                <span>Sign Up</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                <div class="frmsbar regsbar">
+                    <div class="regartwrap">
+                        <div class="ttpcnt regartbox">
+                            {{if .UserCount}}<div class="regarttxt">Join <strong>{{.UserCount}}+</strong> users creating</div>{{end}}
+                            <img src="/static/useful/pages/auth/ohnoart.png" alt="Vertexia Art" class="regartimg">
+                            <span class="ttptxt">Art by no0<br>Avatar by okAsk</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script async defer src="https://cdn.jsdelivr.net/npm/altcha/dist/altcha.min.js" type="module"></script>
+
