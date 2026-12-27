@@ -70,6 +70,8 @@ type Config struct {
 	TypeSafeBaseURL        string
 	TypeSafeModel          string
 	FilterTimeout          time.Duration
+	SignupsOpen            bool
+	UploadsOpen            bool
 }
 
 var Global *Config
@@ -131,6 +133,10 @@ func (c *Config) GameserverKey() string {
 	}
 	return strings.Trim(strings.TrimSpace(c.GameserverAPIKey), "\"")
 }
+
+func (c *Config) AllowsSignups() bool { return c != nil && c.SignupsOpen }
+
+func (c *Config) AllowsUploads() bool { return c != nil && c.UploadsOpen }
 
 func (c *Config) IsSiteLockActive() bool {
 	return c != nil && c.SiteLockEnabled && c.SiteLockPassword != ""
@@ -341,6 +347,9 @@ func Load() (*Config, error) {
 	siteLockEnabled, _ := strconv.ParseBool(os.Getenv("SITELOCK_ENABLED"))
 	siteLockPassword := os.Getenv("SITELOCK_PASSWORD")
 
+	signupsOpen, _ := strconv.ParseBool(os.Getenv("SIGNUPS_OPEN"))
+	uploadsOpen, _ := strconv.ParseBool(os.Getenv("UPLOADS_OPEN"))
+
 	cfg := &Config{
 		DBUser:                 os.Getenv("DB_USER"),
 		DBPass:                 os.Getenv("DB_PASS"),
@@ -400,6 +409,8 @@ func Load() (*Config, error) {
 		TypeSafeBaseURL:        typeSafeBaseURL,
 		TypeSafeModel:          typeSafeModel,
 		FilterTimeout:          filterTimeout,
+		SignupsOpen:            signupsOpen,
+		UploadsOpen:            uploadsOpen,
 	}
 
 	Global = cfg

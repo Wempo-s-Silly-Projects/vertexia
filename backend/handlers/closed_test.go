@@ -1,0 +1,121 @@
+// Copyright 2026 ItsWempo
+//
+// This file is part of Wempo's Vertexia instance.
+//
+// Wempo's Vertexia instance is free software: you can redistribute it and/or modify it
+// under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the
+// GNU Affero General Public License along with this program.  If not,
+// see <https://www.gnu.org/licenses/>.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package handlers
+
+import (
+	"bytes"
+	"mime/multipart"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"vertexia-frontend/backend/config"
+
+	"github.com/gofiber/fiber/v3"
+)
+
+func closedApp(t *testing.T, settings config.Config) *fiber.App {
+	t.Helper()
+	before := config.Global
+	config.Global = &settings
+	t.Cleanup(func() { config.Global = before })
+	app := fiber.New()
+	app.Use(RefuseWhileClosed)
+	app.All("/*", func(c fiber.Ctx) error { return c.SendString("reached") })
+	return app
+}
+
+func formWith(t *testing.T, fileName string) (string, *bytes.Buffer) {
+	t.Helper()
+	body := &bytes.Buffer{}
+	form := multipart.NewWriter(body)
+	if err := form.WriteField("title", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	part, err := form.CreateFormFile("some_field", fileName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fileName != "" {
+		_, _ = part.Write([]byte("picture"))
+	}
+	_ = form.Close()
+	return form.FormDataContentType(), body
+}
+
+func TestRefuseWhileClosed(t *testing.T) {
+	fileType, file := formWith(t, "a.png")
+	emptyType, empty := formWith(t, "")
+	open := config.Config{SignupsOpen: true, UploadsOpen: true}
+	tests := []struct {
+		name, method, path, contentType, body string
+		settings                              config.Config
+		status                                int
+	}{
+		{"sign-up", "POST", "/register", fiber.MIMEApplicationForm, url.Values{"username": {"a"}}.Encode(), config.Config{UploadsOpen: true}, 403},
+		{"sign-up with a slash", "POST", "/register/", fiber.MIMEApplicationForm, "username=a", config.Config{UploadsOpen: true}, 403},
+		{"sign-up in capitals", "POST", "/REGISTER", fiber.MIMEApplicationForm, "username=a", config.Config{UploadsOpen: true}, 403},
+		{"sign-up page", "GET", "/register", "", "", config.Config{}, 200},
+		{"sign-up while open", "POST", "/register", fiber.MIMEApplicationForm, "username=a", open, 200},
+		{"file", "POST", "/anything", fileType, file.String(), config.Config{SignupsOpen: true}, 403},
+		{"file with an odd content type", "POST", "/anything", strings.Replace(fileType, "multipart/form-data", "Multipart/Form-Data", 1), file.String(), config.Config{}, 403},
+		{"form with an empty file box", "POST", "/anything", emptyType, empty.String(), config.Config{}, 200},
+		{"map from Studio", "POST", "/api/v1/studio/games/3/vrtx", "application/octet-stream", "map", config.Config{}, 403},
+		{"raw picture", "PUT", "/anything", "image/png", "picture", config.Config{}, 403},
+		{"text form", "POST", "/anything", fiber.MIMEApplicationForm, "a=b", config.Config{}, 200},
+		{"JSON", "POST", "/anything", fiber.MIMEApplicationJSON, `{"a":1}`, config.Config{}, 200},
+		{"no body", "POST", "/anything", "", "", config.Config{}, 200},
+		{"file while open", "POST", "/anything", fileType, file.String(), open, 200},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			if tt.contentType != "" {
+				request.Header.Set("Content-Type", tt.contentType)
+			}
+			request.Header.Set("Accept", "application/json")
+			answer, err := closedApp(t, tt.settings).Test(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer answer.Body.Close()
+			if answer.StatusCode != tt.status {
+				t.Fatalf("status = %d, want %d", answer.StatusCode, tt.status)
+			}
+		})
+	}
+}
+
+func TestClosedUnlessSwitchedOn(t *testing.T) {
+	before := config.Global
+	t.Cleanup(func() { config.Global = before })
+	for value, want := range map[string]bool{"": false, "nonsense": false, "false": false, "true": true} {
+		t.Setenv("SIGNUPS_OPEN", value)
+		t.Setenv("UPLOADS_OPEN", value)
+		settings, err := config.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if settings.SignupsOpen != want || settings.UploadsOpen != want {
+			t.Fatalf("%q: signups %t, uploads %t, want %t", value, settings.SignupsOpen, settings.UploadsOpen, want)
+		}
+	}
+}

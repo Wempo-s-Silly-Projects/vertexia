@@ -19,7 +19,8 @@
 // SPDX-FileCopyrightText: 2026 ItsWempo
 
 // Builds what the Worker needs into worker/build: the Go site as WebAssembly,
-// Go's own JavaScript glue, the page templates and the public files.
+// Go's own JavaScript glue, the page templates, the public files and the
+// source of the last commit, which the AGPL says visitors must be able to get.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -40,4 +41,5 @@ writeFileSync(join(out, "files.json"), JSON.stringify(Object.fromEntries(files))
 writeFileSync(join(out, "views.json"), JSON.stringify(Object.fromEntries(list("views").map((path) => [path, readFileSync(join(root, path), "utf8")]))));
 copyFileSync(join(run(["env", "GOROOT"]).trim(), "lib/wasm/wasm_exec.js"), join(out, "wasm_exec.js"));
 run(["build", "-trimpath", "-ldflags=-s -w", "-o", join(out, "vertexia.wasm"), "."], { GOOS: "js", GOARCH: "wasm" });
+execFileSync("git", ["archive", "--prefix=vertexia/", "-o", join(out, "public/source.tar.gz"), "HEAD"], { cwd: root });
 console.log(`vertexia.wasm: ${(statSync(join(out, "vertexia.wasm")).size / 2 ** 20).toFixed(1)} MiB, ${files.length} files`);

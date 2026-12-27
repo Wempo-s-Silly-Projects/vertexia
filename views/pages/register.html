@@ -17,6 +17,7 @@
             <div class="frmlay">
                 <div class="frmmain">
                     <h2 class="frmttl">Create Account</h2>
+                    {{if .SignupsOpen}}
                     <form action="/register" method="POST" hx-boost="false">
                         {{if .Next}}<input type="hidden" name="next" value="{{.Next}}">{{end}}
                         <div hidden>
@@ -83,6 +84,9 @@
                             </button>
                         </div>
                     </form>
+                    {{else}}
+                    <p>sign-ups are closed right now, but you can still look around!</p>
+                    {{end}}
                 </div>
                 <div class="frmsbar regsbar">
                     <div class="regartwrap">
@@ -97,5 +101,5 @@
         </div>
     </div>
 </div>
-<script async defer src="https://cdn.jsdelivr.net/npm/altcha/dist/altcha.min.js" type="module"></script>
+{{if .SignupsOpen}}<script async defer src="https://cdn.jsdelivr.net/npm/altcha/dist/altcha.min.js" type="module"></script>{{end}}
 

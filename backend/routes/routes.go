@@ -66,6 +66,8 @@ func Setup(app *fiber.App, termsMarkdown, privacyMarkdown []byte) error {
 		return c.Next()
 	})
 
+	app.Use(handlers.RefuseWhileClosed)
+
 	app.Get("/livetimer", handlers.LiveTimerGet)
 	app.Get("/sitelock", handlers.SiteLockGet)
 	app.Post("/sitelock", handlers.AuthAttemptLimiter(), handlers.SiteLockPost)

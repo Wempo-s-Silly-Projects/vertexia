@@ -180,6 +180,7 @@ func Render(c fiber.Ctx, view string, data fiber.Map, layouts ...string) error {
 	data["CurrentPath"] = c.Path()
 	data["AssetV"] = assetVersion
 	data["RateLimitsDisabled"] = config.RateLimitsDisabled()
+	data["SignupsOpen"] = config.Global.AllowsSignups()
 	data["CanScrubContent"] = false
 	data["ShowEconomyResetIntro"] = false
 	data["ViewerDisableSnow"] = false

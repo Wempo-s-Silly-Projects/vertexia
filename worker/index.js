@@ -30,7 +30,7 @@ const BOOT_TRIES = 400;
 const BOOT_WAIT_MS = 25;
 // Settings the Go program reads from its environment (backend/config/config.go).
 const SETTINGS = [
-  "ALTCHA_HMAC_KEY", "REGISTRATION_IP_SALT", "GAMESERVER_API_KEY", "VERTEXIA_BASE_URL", "SESSION_SECURE", "SESSION_SAMESITE",
+  "ALTCHA_HMAC_KEY", "REGISTRATION_IP_SALT", "GAMESERVER_API_KEY", "VERTEXIA_BASE_URL", "SESSION_SECURE", "SESSION_SAMESITE", "SIGNUPS_OPEN", "UPLOADS_OPEN",
 ];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

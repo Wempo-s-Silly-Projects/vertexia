@@ -432,6 +432,9 @@ body {
     border-radius: var(--radius-sm);
 }
 
+.instance-note { margin: 0; padding: 6px 12px; text-align: center; font-size: 13px; background: rgba(61, 61, 61, 0.6); border-radius: var(--radius-sm); }
+.instance-note a { color: inherit; text-decoration: underline; }
+
 .footer {
     display: flex;
     flex-direction: column;
