@@ -20,37 +20,79 @@
 
 import { DurableObject } from "cloudflare:workers";
 import "./build/wasm_exec.js";
-import program from "./build/vertexia.wasm";
+import wasm from "./build/vertexia.wasm";
 import siteFiles from "./build/files.json";
 import views from "./build/views.json";
 import { createFiles } from "./files.js";
 import { Storage } from "./storage.js";
+import { Timers } from "./timers.js";
 
 const BOOT_TRIES = 400;
 const BOOT_WAIT_MS = 25;
+// How long background work gets after the last answer before the site rests.
+const REST_AFTER_MS = 1000;
 // Settings the Go program reads from its environment (backend/config/config.go).
 const SETTINGS = [
   "ALTCHA_HMAC_KEY", "REGISTRATION_IP_SALT", "GAMESERVER_API_KEY", "VERTEXIA_BASE_URL", "SESSION_SECURE", "SESSION_SAMESITE", "SIGNUPS_OPEN", "UPLOADS_OPEN",
 ];
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const { setTimeout: startTimer, clearTimeout: stopTimer } = globalThis;
+const sleep = (ms) => new Promise((resolve) => startTimer(resolve, ms));
+
+// Go's glue looks these two up by name each time it needs a timer.
+let timers;
+
+// Sleeping throws the Site object away but often keeps this file's memory, so
+// the program lives out here and the next Site picks it up where it was.
+let home; // the Site object that is awake now
+let program; // { id, send, clean }
+const storageNow = {
+  sql: { exec: (...query) => home.ctx.storage.sql.exec(...query) },
+  transaction: (run) => home.ctx.storage.transaction(run),
+};
+globalThis.setTimeout = (run, ms) => timers.set(run, ms);
+globalThis.clearTimeout = (id) => timers.clear(id);
 
 // The whole site: the Go program, its database and its files, in one object.
 export class Site extends DurableObject {
-  #running;
+  #answering = 0;
+  #restTimer;
 
-  async #boot() {
-    const storage = new Storage(this.ctx.storage);
+  constructor(ctx, env) {
+    super(ctx, env);
+    home = this;
+    // Only a program that stopped cleanly, with nothing run elsewhere since,
+    // still agrees with the database.
+    if (!program?.clean || program.id !== ctx.storage.kv.get("program")) program = undefined;
+  }
+
+  #start() {
+    const started = { id: crypto.randomUUID(), clean: false };
+    this.ctx.storage.kv.put("program", started.id);
+    const stop = () => {
+      if (program === started) program = undefined;
+    };
+    started.send = this.#boot(stop).catch((error) => {
+      stop();
+      throw error;
+    });
+    return started;
+  }
+
+  async #boot(stop) {
+    timers = new Timers({ set: startTimer, clear: stopTimer });
+    globalThis.vertexiaFetch = undefined;
+    const storage = new Storage(storageNow);
     const encoder = new TextEncoder();
     const templates = new Map(Object.entries(views).map(([path, text]) => [path, encoder.encode(text)]));
     globalThis.vertexiaStorage = storage;
     globalThis.fs = createFiles({
-      sql: this.ctx.storage.sql,
+      sql: storageNow.sql,
       writeFile: (write) => storage.writeFile(write),
       siteFiles: { ...siteFiles, ...Object.fromEntries([...templates].map(([path, bytes]) => [path, bytes.length])) },
       readSiteFile: async (path) => {
         if (templates.has(path)) return templates.get(path);
-        const answer = await this.env.ASSETS.fetch("https://assets/" + path.split("/").map(encodeURIComponent).join("/"));
+        const answer = await home.env.ASSETS.fetch("https://assets/" + path.split("/").map(encodeURIComponent).join("/"));
         if (!answer.ok) throw new Error(`asset ${path}: ${answer.status}`);
         return new Uint8Array(await answer.arrayBuffer());
       },
@@ -63,11 +105,11 @@ export class Site extends DurableObject {
       PROXY_HEADER: "CF-Connecting-IP", TRUSTED_PROXIES: "127.0.0.1",
     };
     for (const name of SETTINGS) if (this.env[name]) go.env[name] = String(this.env[name]);
-    const instance = await WebAssembly.instantiate(program, go.importObject);
+    const instance = await WebAssembly.instantiate(wasm, go.importObject);
     let exited = false;
     go.run(instance).finally(() => {
       exited = true;
-      this.#running = undefined;
+      stop();
     });
     let failure = new Error("the site did not start");
     for (let attempt = 0; attempt < BOOT_TRIES && !exited; attempt += 1) {
@@ -83,11 +125,26 @@ export class Site extends DurableObject {
   }
 
   async fetch(request) {
-    this.#running ??= this.#boot().catch((error) => {
-      this.#running = undefined;
-      throw error;
-    });
-    const send = await this.#running;
+    this.#answering += 1;
+    stopTimer(this.#restTimer);
+    program ??= this.#start();
+    program.clean = false;
+    timers.wake();
+    try {
+      return await this.#answer(request);
+    } finally {
+      this.#answering -= 1;
+      if (!this.#answering) this.#restTimer = startTimer(() => this.#rest(), REST_AFTER_MS);
+    }
+  }
+
+  #rest() {
+    timers.rest();
+    if (program) program.clean = true;
+  }
+
+  async #answer(request) {
+    const send = await program.send;
     const url = new URL(request.url);
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
     const headers = [...request.headers, ["Host", url.host]];

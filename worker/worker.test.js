@@ -24,6 +24,7 @@ import { test } from "node:test";
 import { promisify } from "node:util";
 import { createFiles } from "./files.js";
 import { Storage } from "./storage.js";
+import { Timers } from "./timers.js";
 
 const READ = 0;
 const NEW = 1 | 64 | 512;
@@ -146,4 +147,35 @@ test("a rollback undoes the database but keeps files", async () => {
   await storage.commit();
   assert.deepEqual(storage.exec("SELECT n FROM t", []).values, [2]);
   assert.match(storage.exec("SELECT nope FROM t", []).error, /nope/);
+});
+
+test("timers stop while resting and keep their time", () => {
+  let clock = 0;
+  const running = new Map();
+  let last = 0;
+  const timers = new Timers({
+    set: (run, ms) => (running.set((last += 1), { run, ms }), last),
+    clear: (id) => running.delete(id),
+    now: () => clock,
+  });
+  const rang = [];
+  const fire = () => [...running].forEach(([id, { run }]) => (running.delete(id), run()));
+
+  timers.set(() => rang.push("minute"), 60_000);
+  timers.clear(timers.set(() => rang.push("cancelled"), 5));
+  clock = 20_000;
+  timers.rest();
+  timers.set(() => rang.push("set while resting"), 1000);
+  timers.clear(timers.set(() => rang.push("cancelled while resting"), 5));
+  assert.equal(running.size, 0);
+
+  clock = 30_000;
+  timers.wake();
+  timers.wake();
+  assert.deepEqual([...running.values()].map(({ ms }) => ms), [30_000, 0]);
+  fire();
+  assert.deepEqual(rang, ["minute", "set while resting"]);
+  timers.rest();
+  timers.wake();
+  assert.equal(running.size, 0);
 });
