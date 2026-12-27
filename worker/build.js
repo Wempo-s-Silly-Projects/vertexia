@@ -33,6 +33,11 @@ const list = (dir) => readdirSync(join(root, dir), { recursive: true, withFileTy
   .filter((entry) => entry.isFile())
   .map((entry) => join(entry.parentPath, entry.name).slice(root.length));
 
+// The source visitors can download is the last commit, so a deploy has to be it.
+if (process.argv.includes("--committed") && execFileSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" })) {
+  throw new Error("commit your changes first: visitors must be able to download exactly what runs");
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "public"), { recursive: true });
 for (const dir of ["static", "assets"]) cpSync(join(root, dir), join(out, "public", dir), { recursive: true });
