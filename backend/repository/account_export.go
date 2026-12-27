@@ -30,28 +30,48 @@ func readAccountFiles(ctx context.Context, tx *sql.Tx, id int) (AccountFiles, er
 	if err := tx.QueryRowContext(ctx, "SELECT username FROM users WHERE id = ?", id).Scan(&files.Username); err != nil {
 		return files, err
 	}
-	rows, err := tx.QueryContext(ctx, `
+	for _, query := range accountFileQueries {
+		entries, err := readAccountFileOwners(ctx, tx, query, id)
+		if err != nil {
+			return files, err
+		}
+		files.Entries = append(files.Entries, entries...)
+	}
+	return files, nil
+}
+
+// Two queries, because a Durable Object refuses more than five SELECTs in one.
+var accountFileQueries = []string{`
 		SELECT 'game', id, '' FROM games WHERE creatorid = ?
 		UNION ALL SELECT 'shop', id, type FROM shopitem WHERE cid = ? AND creator_type = 'user'
 		UNION ALL SELECT 'banner', id, '' FROM profile_banners WHERE user_id = ?
 		UNION ALL SELECT 'outfit', id, '' FROM outfits WHERE user_id = ?
-		UNION ALL SELECT 'asset', id, '' FROM assets WHERE uid = ?
-		UNION ALL SELECT 'clan', id, COALESCE(icon, '') FROM clans WHERE owner_id = ?
+		UNION ALL SELECT 'asset', id, '' FROM assets WHERE uid = ?`, `
+		SELECT 'clan', id, COALESCE(icon, '') FROM clans WHERE owner_id = ?
 		UNION ALL SELECT 'clan', id, COALESCE(banner, '') FROM clans WHERE owner_id = ?
 		UNION ALL SELECT 'clan', id, COALESCE(icon_pending, '') FROM clans WHERE owner_id = ?
-		UNION ALL SELECT 'clan', id, COALESCE(banner_pending, '') FROM clans WHERE owner_id = ?`, id, id, id, id, id, id, id, id, id)
+		UNION ALL SELECT 'clan', id, COALESCE(banner_pending, '') FROM clans WHERE owner_id = ?`,
+}
+
+func readAccountFileOwners(ctx context.Context, tx *sql.Tx, query string, id int) ([]AccountFileOwner, error) {
+	args := make([]any, strings.Count(query, "?"))
+	for i := range args {
+		args[i] = id
+	}
+	rows, err := tx.QueryContext(ctx, query, args...)
 	if err != nil {
-		return files, err
+		return nil, err
 	}
 	defer rows.Close()
+	var entries []AccountFileOwner
 	for rows.Next() {
 		var entry AccountFileOwner
 		if err := rows.Scan(&entry.Kind, &entry.ID, &entry.Value); err != nil {
-			return files, err
+			return nil, err
 		}
-		files.Entries = append(files.Entries, entry)
+		entries = append(entries, entry)
 	}
-	return files, rows.Err()
+	return entries, rows.Err()
 }
 
 type accountExportQuery struct {

@@ -121,7 +121,8 @@ func (c *conn) run(ctx context.Context, query string, args []driver.NamedValue) 
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	result, err := c.engine.Exec(statement.SQL, values)
+	text, values := fitLimits(statement.SQL, values)
+	result, err := c.engine.Exec(text, values)
 	return result, mysqlError(err)
 }
 

@@ -212,7 +212,7 @@ func (r *UserRepository) batchUsersByField(field string, values []string) ([]*mo
 		}
 		seen[v] = struct{}{}
 		uniq = append(uniq, v)
-		if len(uniq) >= 128 {
+		if len(uniq) >= 100 { // the most values one query can take
 			break
 		}
 	}

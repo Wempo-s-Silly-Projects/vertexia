@@ -6,10 +6,22 @@ import (
 	"database/sql"
 	"testing"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
 
 	"vertexia-frontend/backend/database/litesql"
 )
+
+// objectLimits are what a Durable Object's database allows, by SQLite's limit
+// numbers (https://developers.cloudflare.com/durable-objects/platform/limits/).
+// Five SELECTs is only on the D1 page, but a Durable Object enforces it too.
+var objectLimits = map[int]int{
+	1: 100_000, // bytes in a statement
+	2: 100,     // columns
+	4: 5,       // SELECTs joined by UNION
+	6: 32,      // arguments to a function
+	8: 50,      // bytes in a LIKE pattern
+	9: 100,     // bound values
+}
 
 // Engine records every statement that SQLite refuses.
 type Engine struct {
@@ -67,6 +79,11 @@ func open(t testing.TB, fill func(*sql.Conn) error) (*sql.DB, *Engine) {
 	}
 	if _, err := conn.ExecContext(context.Background(), "PRAGMA foreign_keys = ON"); err != nil {
 		t.Fatal(err)
+	}
+	for limit, most := range objectLimits {
+		if _, err := sqlite.Limit(conn, limit, most); err != nil {
+			t.Fatal(err)
+		}
 	}
 	engine := &Engine{conn: conn}
 	db := litesql.Open(engine)
