@@ -82,7 +82,8 @@
                             <div id="gamRateMsg" class="shpitm-wearmsg"></div>
                         </div>
                         <div class="gam-det-headaction">
-                            <button type="button" class="primary hpysuc hpyinl hpysm gam-playbtn" id="gamPlayBtn" data-game-id="{{.Game.ID}}" data-logged="{{.IsLoggedIn}}" onclick="window.joinGame(event)"><span><i class="fa-solid fa-play"></i> Play</span></button>
+                            <button type="button" class="primary hpysuc hpyinl hpysm gam-playbtn" id="gamPlayBtn" data-game-id="{{.Game.ID}}" data-logged="{{.IsLoggedIn}}" onclick="window.joinGame(event)"{{if .CantJoin}} disabled{{end}}><span><i class="fa-solid fa-play"></i> Play</span></button>
+                            {{with .CantJoin}}<span class="shpitm-price-note">{{.}}</span>{{end}}
                             <span class="shpitm-price-note" id="gamPlayNote">{{.Game.Playing}} playing now</span>
                         </div>
                     </div>

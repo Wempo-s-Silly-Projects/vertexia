@@ -24,6 +24,7 @@ import wasm from "./build/vertexia.wasm";
 import siteFiles from "./build/files.json";
 import views from "./build/views.json";
 import { createFiles } from "./files.js";
+import { Live, liveKind } from "./live.js";
 import { Storage } from "./storage.js";
 import { Timers } from "./timers.js";
 
@@ -31,9 +32,12 @@ const BOOT_TRIES = 400;
 const BOOT_WAIT_MS = 25;
 // How long background work gets after the last answer before the site rests.
 const REST_AFTER_MS = 1000;
+// How often closed accounts are looked for (accountErasureInterval in Go).
+const ERASE_EVERY_MS = 60 * 60 * 1000;
 // Settings the Go program reads from its environment (backend/config/config.go).
 const SETTINGS = [
   "ALTCHA_HMAC_KEY", "REGISTRATION_IP_SALT", "GAMESERVER_API_KEY", "VERTEXIA_BASE_URL", "SESSION_SECURE", "SESSION_SAMESITE", "SIGNUPS_OPEN", "UPLOADS_OPEN",
+  "SITELOCK_ENABLED", "SITELOCK_PASSWORD",
 ];
 
 const { setTimeout: startTimer, clearTimeout: stopTimer } = globalThis;
@@ -50,6 +54,8 @@ const storageNow = {
   sql: { exec: (...query) => home.ctx.storage.sql.exec(...query) },
   transaction: (run) => home.ctx.storage.transaction(run),
 };
+const live = new Live(() => home.ctx);
+globalThis.vertexiaLive = live;
 globalThis.setTimeout = (run, ms) => timers.set(run, ms);
 globalThis.clearTimeout = (id) => timers.clear(id);
 
@@ -69,6 +75,7 @@ export class Site extends DurableObject {
   #start() {
     const started = { id: crypto.randomUUID(), clean: false };
     this.ctx.storage.kv.put("program", started.id);
+    this.ctx.waitUntil(this.#planErasing());
     const stop = () => {
       if (program === started) program = undefined;
     };
@@ -77,6 +84,10 @@ export class Site extends DurableObject {
       throw error;
     });
     return started;
+  }
+
+  async #planErasing() {
+    if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + ERASE_EVERY_MS);
   }
 
   async #boot(stop) {
@@ -124,14 +135,30 @@ export class Site extends DurableObject {
     throw failure;
   }
 
-  async fetch(request) {
+  fetch(request) {
+    return this.#awake((send) => this.#answer(send, request));
+  }
+
+  async webSocketMessage(socket, message) {
+    const member = live.member(socket);
+    // Only the feed listens to what members send, and only to text.
+    if (member.kind !== "feed" || typeof message !== "string") return member.close();
+    await this.#awake(() => globalThis.vertexiaMessage(member, message));
+  }
+
+  async alarm() {
+    await this.ctx.storage.setAlarm(Date.now() + ERASE_EVERY_MS);
+    await this.#awake(() => globalThis.vertexiaErase());
+  }
+
+  async #awake(work) {
     this.#answering += 1;
     stopTimer(this.#restTimer);
     program ??= this.#start();
     program.clean = false;
     timers.wake();
     try {
-      return await this.#answer(request);
+      return await work(await program.send);
     } finally {
       this.#answering -= 1;
       if (!this.#answering) this.#restTimer = startTimer(() => this.#rest(), REST_AFTER_MS);
@@ -143,12 +170,18 @@ export class Site extends DurableObject {
     if (program) program.clean = true;
   }
 
-  async #answer(request) {
-    const send = await program.send;
+  async #answer(send, request) {
     const url = new URL(request.url);
     const body = request.body ? new Uint8Array(await request.arrayBuffer()) : null;
     const headers = [...request.headers, ["Host", url.host]];
+    const kind = liveKind(request);
+    if (kind) headers.push(["Connection", "Upgrade"]);
     const answer = await send(request.method, "http://localhost" + url.pathname + url.search, headers, body);
+    if (kind && answer.status === 200) {
+      const [client, server] = Object.values(new WebSocketPair());
+      live.open(server, kind, JSON.parse(new TextDecoder().decode(answer.body)));
+      return new Response(null, { status: 101, webSocket: client });
+    }
     const out = new Headers();
     for (const [name, value] of answer.headers) out.append(name, value);
     out.delete("Content-Length");

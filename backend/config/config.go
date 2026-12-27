@@ -138,8 +138,10 @@ func (c *Config) AllowsSignups() bool { return c != nil && c.SignupsOpen }
 
 func (c *Config) AllowsUploads() bool { return c != nil && c.UploadsOpen }
 
+// IsSiteLockActive is also true when the password is missing: then nobody gets
+// in, instead of everybody.
 func (c *Config) IsSiteLockActive() bool {
-	return c != nil && c.SiteLockEnabled && c.SiteLockPassword != ""
+	return c != nil && c.SiteLockEnabled
 }
 
 func (c *Config) IsLiveTimerActive() bool {

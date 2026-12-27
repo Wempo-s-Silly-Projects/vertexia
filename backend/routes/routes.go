@@ -94,8 +94,8 @@ func Setup(app *fiber.App, termsMarkdown, privacyMarkdown []byte) error {
 		log.Printf("WS /ws/feed rejected: missing upgrade headers from %s (session_cookie=%t remember_cookie=%t)", c.IP(), c.Cookies("session_id") != "", c.Cookies("vertexia_remember") != "")
 		return fiber.ErrUpgradeRequired
 	})
-	app.Get("/ws/feed", websocket.New(handlers.FeedWS))
-	app.Get("/ws/messages", handlers.MessageSocketAuth, websocket.New(handlers.MessageSocket))
+	app.Get("/ws/feed", handlers.FeedSocket)
+	app.Get("/ws/messages", handlers.MessageSocketAuth, handlers.MessageSocket)
 
 	app.Get("/", handlers.Home)
 	app.Get("/home", handlers.Home)

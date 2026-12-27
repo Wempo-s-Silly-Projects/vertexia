@@ -18,7 +18,10 @@ import (
 
 const accountErasureDelay = 30 * 24 * time.Hour
 const messageErasureDelay = 7 * 24 * time.Hour
-const accountErasureInterval = time.Minute
+
+// The Worker wakes the site this often too (worker/index.js), so accounts are
+// erased on time even when nobody visits.
+const accountErasureInterval = time.Hour
 
 type accountDownload struct {
 	*os.File
@@ -106,14 +109,7 @@ func AccountDeletePost(c fiber.Ctx) error {
 	if err := service.Accounts.CloseAccount(c.Context(), user.ID, user.Password, time.Now()); err != nil {
 		return internalErrorPage(c, err)
 	}
-	feedHubMu.Lock()
-	for client, username := range feedClients {
-		if username == user.Username {
-			_ = client.conn.Close()
-			delete(feedClients, client)
-		}
-	}
-	feedHubMu.Unlock()
+	closeFeedClients(user.Username)
 	if err := removeAccountGameSessions(user.Username, nil); err != nil {
 		log.Printf("Remove closed account from game rosters: %v", err)
 	}
@@ -165,6 +161,23 @@ func purgeAccountFiles(files repository.AccountFiles) error {
 	return removeAccountFiles(files)
 }
 
+// eraseClosedAccounts looks one interval ahead for messages and accounts, so
+// nothing is kept longer than promised.
+func eraseClosedAccounts(ctx context.Context, now time.Time) error {
+	if service.Accounts == nil {
+		return nil
+	}
+	now = now.Add(accountErasureInterval)
+	failed := service.Accounts.EraseClosedAccountMessages(ctx, now.Add(-messageErasureDelay))
+	cutoff := now.Add(-accountErasureDelay)
+	users, err := service.Accounts.DueAccounts(ctx, cutoff)
+	failed = errors.Join(failed, err)
+	for _, userID := range users {
+		failed = errors.Join(failed, service.Accounts.PurgeAccount(ctx, userID, cutoff, purgeAccountFiles))
+	}
+	return failed
+}
+
 func RunAccountErasure(ctx context.Context) {
 	if service.Accounts == nil {
 		return
@@ -172,19 +185,8 @@ func RunAccountErasure(ctx context.Context) {
 	ticker := time.NewTicker(accountErasureInterval)
 	defer ticker.Stop()
 	for {
-		now := time.Now()
-		if err := service.Accounts.EraseClosedAccountMessages(ctx, now.Add(accountErasureInterval-messageErasureDelay)); err != nil {
-			log.Printf("Erase messages for closed accounts: %v", err)
-		}
-		cutoff := now.Add(-accountErasureDelay)
-		users, err := service.Accounts.DueAccounts(ctx, cutoff)
-		if err != nil {
-			log.Printf("Find account closures to process: %v", err)
-		}
-		for _, userID := range users {
-			if err := service.Accounts.PurgeAccount(ctx, userID, cutoff, purgeAccountFiles); err != nil {
-				log.Printf("Process account closure: %v", err)
-			}
+		if err := eraseClosedAccounts(ctx, time.Now()); err != nil {
+			log.Printf("Erase closed accounts: %v", err)
 		}
 		select {
 		case <-ctx.Done():

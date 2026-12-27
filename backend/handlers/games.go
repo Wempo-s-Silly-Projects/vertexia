@@ -158,7 +158,12 @@ func GameDetailGet(c fiber.Ctx) error {
 	if viewerID > 0 {
 		viewerRating, _ = service.Game.GetUserRating(viewerID, gameID)
 	}
+	cant := ""
+	if service.GSM == nil {
+		cant = cantJoin
+	}
 	return Render(c, "pages/game", fiber.Map{
+		"CantJoin":     cant,
 		"Title":        game.Name + " - VERTEXIA",
 		"Game":         game,
 		"Related":      related,

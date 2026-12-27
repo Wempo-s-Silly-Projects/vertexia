@@ -9,6 +9,8 @@ import (
 	"net"
 	"net/http"
 	"syscall/js"
+
+	"vertexia-frontend/backend/jsbridge"
 )
 
 // The site listens on Go's in-process network, which nothing outside the
@@ -29,19 +31,7 @@ func init() {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	js.Global().Set("vertexiaFetch", js.FuncOf(func(_ js.Value, args []js.Value) any {
-		start := js.FuncOf(func(_ js.Value, settle []js.Value) any {
-			go func() {
-				answer, err := roundTrip(client, args)
-				if err != nil {
-					settle[1].Invoke(js.Global().Get("Error").New(err.Error()))
-					return
-				}
-				settle[0].Invoke(answer)
-			}()
-			return nil
-		})
-		defer start.Release()
-		return js.Global().Get("Promise").New(start)
+		return jsbridge.Promise(func() (any, error) { return roundTrip(client, args) })
 	}))
 }
 

@@ -36,15 +36,19 @@ function solve({ algorithm, challenge, salt, signature }) {
   }
 }
 
+// A copy with the site lock on needs SITELOCK_PASSWORD in the environment.
+const lock = process.env.SITELOCK_PASSWORD;
+
 function visitor() {
   const cookies = new Map();
-  return async (path, form, accept = "text/html") => {
+  const cookie = () => [...cookies].map((pair) => pair.join("=")).join("; ");
+  const go = async (path, form, accept = "text/html") => {
     const answer = await fetch(site + path, {
       method: form ? "POST" : "GET",
       body: form,
       redirect: "manual",
       signal: AbortSignal.timeout(15000),
-      headers: { Cookie: [...cookies].map((pair) => pair.join("=")).join("; "), Accept: accept, Origin: site },
+      headers: { Cookie: cookie(), Accept: accept, Origin: site },
     });
     for (const cookie of answer.headers.getSetCookie()) {
       const [name, value] = cookie.split(";")[0].split("=");
@@ -53,6 +57,38 @@ function visitor() {
     const body = Buffer.from(await answer.arrayBuffer());
     return { status: answer.status, type: answer.headers.get("Content-Type"), location: answer.headers.get("Location"), body, text: body.toString() };
   };
+  // Opens a live connection. next() is the first message that matches.
+  go.listen = async (path, origin = site) => {
+    const socket = new WebSocket(site.replace("http", "ws") + path, { headers: { Cookie: cookie(), Origin: origin } });
+    const heard = [];
+    const waiting = new Set();
+    socket.onmessage = ({ data }) => {
+      heard.push(data);
+      for (const check of waiting) check();
+    };
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      setTimeout(() => reject(new Error("the live connection never opened")), 5000).unref();
+      socket.onerror = () => reject(new Error("the live connection was refused"));
+    });
+    const next = (matches) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        waiting.delete(check);
+        reject(new Error(`heard only ${JSON.stringify(heard).slice(0, 300)}`));
+      }, 5000);
+      const check = () => {
+        const found = heard.find(matches);
+        if (!found) return;
+        clearTimeout(timer);
+        waiting.delete(check);
+        resolve(found);
+      };
+      waiting.add(check);
+      check();
+    });
+    return { next, heard, send: (value) => socket.send(JSON.stringify(value)), close: () => socket.close() };
+  };
+  return go;
 }
 
 const form = (fields) => new URLSearchParams(fields);
@@ -89,10 +125,22 @@ const isPicture = (answer) => {
 };
 
 const tag = Date.now().toString(36).slice(-5);
+if (lock) {
+  await step("the site lock", async () => {
+    const stranger = visitor();
+    for (const path of ["/", "/users", "/play", "/register", "/api/v1/feed", "/altcha"]) assert.equal((await stranger(path)).location, "/sitelock", path);
+    await assert.rejects(stranger.listen("/ws/feed"));
+    assert.match((await stranger("/sitelock")).text, /Wempo's own copy/);
+    for (const password of ["", "wrong"]) assert.equal((await stranger("/sitelock", form({ password }))).location, null);
+    assert.equal((await stranger("/")).location, "/sitelock");
+  });
+}
 const [one, two] = [`one${tag}`, `two${tag}`];
 const password = "made-up-Passw0rd!";
 const first = visitor();
 const second = visitor();
+const wrong = visitor();
+if (lock) for (const go of [first, second, wrong]) await go("/sitelock", form({ password: lock }));
 let id = 0;
 
 for (const [go, username] of [[first, one], [second, two]]) {
@@ -104,7 +152,6 @@ for (const [go, username] of [[first, one], [second, two]]) {
     expect(answer, 302, 303);
   });
 }
-const wrong = visitor();
 await step("a wrong password is refused", async () => {
   const altcha = solve(JSON.parse((await wrong("/altcha")).text));
   const answer = await wrong("/login", form({ identifier: one, password: "nope-nope-nope", altcha }));
@@ -133,6 +180,38 @@ await step("follow and befriend", async () => {
   expect(await second(`/friends/send/${id}`, form({})), 200, 302, 303);
   expect(await first(`/friends/accept/${id + 1}`, form({})), 200, 302, 303);
   assert.ok((await first(`/friends/${id}`)).text.includes(two));
+});
+await step("live connections need a member on this site", async () => {
+  await assert.rejects(visitor().listen("/ws/feed"));
+  await assert.rejects(visitor().listen("/ws/messages"));
+  await assert.rejects(first.listen("/ws/feed", "https://example.com"));
+});
+await step("feed posts, replies and errors arrive live", async () => {
+  const [mine, theirs] = [await first.listen("/ws/feed"), await second.listen("/ws/feed")];
+  // Long enough for the site to fall asleep with both still connected.
+  await new Promise((resolve) => setTimeout(resolve, 13000));
+  mine.send({ type: "comment", feed_id: 999999, content: "nobody", feed_type: "worldwide", request_id: 7 });
+  assert.match(await mine.next((data) => data.includes("comment_result")), /"error"/);
+  expect(await second("/feed", form({ content: `live ${tag}`, feed_type: "worldwide" }), "application/json"), 201);
+  const post = JSON.parse(await mine.next((data) => data.includes(`live ${tag}`)));
+  mine.send({ type: "comment", feed_id: post.id, content: `reply ${tag}`, feed_type: "worldwide", request_id: 8 });
+  assert.match(await theirs.next((data) => data.includes("new_comment")), new RegExp(`reply ${tag}`));
+  assert.ok(!theirs.heard.some((data) => data.includes("comment_result")), "a private answer went to somebody else");
+  mine.close();
+  theirs.close();
+});
+await step("friend requests and counts arrive live", async () => {
+  const [mine, theirs] = [await first.listen("/ws/messages"), await second.listen("/ws/messages")];
+  await mine.next((data) => data === "update");
+  expect(await second("/feed", form({ content: `again ${tag}`, feed_type: "worldwide" }), "application/json"), 201, 429);
+  const post = JSON.parse((await second("/api/v1/feed")).text);
+  const target = JSON.stringify(post).match(new RegExp(`"id":(\\d+)[^{}]*hello ${tag}`, "i"));
+  assert.ok(target, "the first post is missing from the feed");
+  const feed = await second.listen("/ws/feed");
+  feed.send({ type: "comment", feed_id: Number(target[1]), content: `hey ${tag}`, feed_type: "worldwide", request_id: 9 });
+  assert.match(await mine.next((data) => data.includes("feed_reply")), new RegExp(two));
+  assert.ok(!theirs.heard.some((data) => data.includes("feed_reply")), "the notification went to the wrong member");
+  for (const socket of [mine, theirs, feed]) socket.close();
 });
 await step("change the bio", async () => {
   expect(await first("/settings/bio", form({ bio: `about ${tag}` })), 200, 302, 303);

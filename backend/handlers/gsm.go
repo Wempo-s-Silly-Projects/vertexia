@@ -37,6 +37,9 @@ type gsPlayer struct {
 	Headshot string `json:"headshot"`
 }
 
+// cantJoin is for a site with no game servers behind it, like one on a Worker.
+const cantJoin = "you can't join games on this copy, there's no game server behind it. looking around works though!"
+
 func serverRoster(id string) ([]gsPlayer, bool) {
 	if service.GSM == nil || service.User == nil {
 		return nil, false
@@ -109,7 +112,10 @@ func GameJoinPost(c fiber.Ctx) error {
 	if err != nil || gameID <= 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid game ID"})
 	}
-	if service.User == nil || service.Game == nil || service.GSM == nil {
+	if service.GSM == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": cantJoin})
+	}
+	if service.User == nil || service.Game == nil {
 		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Gameservers are currently unavailable"})
 	}
 	user, err := service.User.GetUserByUsername(username)
@@ -141,7 +147,10 @@ func GameJoinProgressPost(c fiber.Ctx) error {
 	if err != nil || gameID <= 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid game ID"})
 	}
-	if service.User == nil || service.Game == nil || service.GSM == nil {
+	if service.GSM == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": cantJoin})
+	}
+	if service.User == nil || service.Game == nil {
 		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Gameservers are currently unavailable"})
 	}
 	user, err := service.User.GetUserByUsername(username)

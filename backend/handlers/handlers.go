@@ -52,8 +52,16 @@ type wsMessage struct {
 	Tag         *models.ClanTag `json:"tag,omitempty"`
 }
 
+// feedConn is a member's open connection: a web socket of our own, or one the
+// Worker holds for us (live_js.go).
+type feedConn interface {
+	SetWriteDeadline(time.Time) error
+	WriteMessage(messageType int, data []byte) error
+	Close() error
+}
+
 type WSClient struct {
-	conn *websocket.Conn
+	conn feedConn
 	mu   sync.Mutex
 }
 
@@ -66,16 +74,6 @@ var (
 	feedClients = make(map[*WSClient]string)
 	feedHubMu   sync.Mutex
 )
-
-func getFeedClientsSnapshot() []clientInfo {
-	feedHubMu.Lock()
-	defer feedHubMu.Unlock()
-	clients := make([]clientInfo, 0, len(feedClients))
-	for client, uName := range feedClients {
-		clients = append(clients, clientInfo{client: client, username: uName})
-	}
-	return clients
-}
 
 func wornClanTag(userID int) *models.ClanTag {
 	if service.Clan == nil || userID <= 0 {
@@ -569,7 +567,7 @@ func FeedWS(c *websocket.Conn) {
 					return
 				}
 				client.mu.Lock()
-				_ = client.conn.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(10*time.Second))
+				_ = c.WriteControl(websocket.PingMessage, []byte{}, time.Now().Add(10*time.Second))
 				client.mu.Unlock()
 			case <-stopPing:
 				return
@@ -584,117 +582,128 @@ func FeedWS(c *websocket.Conn) {
 		_ = c.Close()
 	}()
 
-	type WSClientMessage struct {
-		Type      string `json:"type"`
-		Content   string `json:"content"`
-		FID       int    `json:"fid"`
-		CID       int    `json:"cid"`
-		FeedID    int    `json:"feed_id"`
-		ParentID  *int   `json:"parent_id"`
-		FeedType  string `json:"feed_type"`
-		RequestID int    `json:"request_id"`
-	}
-
-	windowStart := time.Now()
-	messagesInWindow := 0
-	violations := 0
-	rateLimitsEnabled := !config.RateLimitsDisabled()
-
+	limit := &feedLimit{}
 	for {
 		mt, msg, err := c.ReadMessage()
 		if err != nil || !service.AccountAccessAllowed(userID) {
 			break
 		}
-		if mt == websocket.TextMessage {
-			var clientMsg WSClientMessage
-			decodeErr := json.Unmarshal(msg, &clientMsg)
-			if rateLimitsEnabled {
-				now := time.Now()
-				if now.Sub(windowStart) >= time.Second {
-					windowStart = now
-					messagesInWindow = 0
-				}
-				messagesInWindow++
-				if messagesInWindow > feedWSMaxPerSecond {
-					violations++
-					rateErr := errors.New("You're sending messages too fast. Please slow down.")
-					if decodeErr == nil && clientMsg.Type == "comment" {
-						sendFeedReplyResult(client, clientMsg.RequestID, rateErr)
-					} else {
-						sendFeedError(client, rateErr)
-					}
-					if violations >= feedWSMaxViolations {
-						break
-					}
-					continue
+		if mt == websocket.TextMessage && !handleFeedMessage(client, username, limit, msg) {
+			break
+		}
+	}
+}
+
+type feedClientMessage struct {
+	Type      string `json:"type"`
+	Content   string `json:"content"`
+	FID       int    `json:"fid"`
+	CID       int    `json:"cid"`
+	FeedID    int    `json:"feed_id"`
+	ParentID  *int   `json:"parent_id"`
+	FeedType  string `json:"feed_type"`
+	RequestID int    `json:"request_id"`
+}
+
+// feedLimit counts one member's messages in the current second.
+type feedLimit struct {
+	since      time.Time
+	messages   int
+	violations int
+}
+
+func (l *feedLimit) allow(now time.Time) bool {
+	if now.Sub(l.since) >= time.Second {
+		l.since = now
+		l.messages = 0
+	}
+	l.messages++
+	if l.messages <= feedWSMaxPerSecond {
+		return true
+	}
+	l.violations++
+	return false
+}
+
+// handleFeedMessage does what a member's message asks and reports whether
+// their connection may stay open.
+func handleFeedMessage(client *WSClient, username string, limit *feedLimit, msg []byte) bool {
+	var clientMsg feedClientMessage
+	decodeErr := json.Unmarshal(msg, &clientMsg)
+	if !config.RateLimitsDisabled() && !limit.allow(time.Now()) {
+		rateErr := errors.New("You're sending messages too fast. Please slow down.")
+		if decodeErr == nil && clientMsg.Type == "comment" {
+			sendFeedReplyResult(client, clientMsg.RequestID, rateErr)
+		} else {
+			sendFeedError(client, rateErr)
+		}
+		return limit.violations < feedWSMaxViolations
+	}
+
+	if decodeErr == nil {
+		feedType := feedTypeOrDefault(clientMsg.FeedType)
+
+		switch clientMsg.Type {
+		case "react":
+			if clientMsg.FID > 0 && service.Feed != nil {
+				totalReactions, hasReacted, err := service.Feed.ToggleReaction(username, clientMsg.FID, feedType)
+				if err == nil {
+					BroadcastReactionUpdate(clientMsg.FID, totalReactions, feedType, username, hasReacted)
+				} else {
+					sendFeedError(client, err)
 				}
 			}
 
-			if decodeErr == nil {
-				feedType := feedTypeOrDefault(clientMsg.FeedType)
+		case "creact":
+			if clientMsg.CID > 0 && service.Feed != nil {
+				totalReactions, hasReacted, err := service.Feed.ToggleCommentReaction(username, clientMsg.CID)
+				if err == nil {
+					BroadcastCommentReactionUpdate(clientMsg.CID, totalReactions, feedType, username, hasReacted)
+				} else {
+					sendFeedError(client, err)
+				}
+			}
 
-				switch clientMsg.Type {
-				case "react":
-					if clientMsg.FID > 0 && service.Feed != nil {
-						totalReactions, hasReacted, err := service.Feed.ToggleReaction(username, clientMsg.FID, feedType)
-						if err == nil {
-							BroadcastReactionUpdate(clientMsg.FID, totalReactions, feedType, username, hasReacted)
-						} else {
-							sendFeedError(client, err)
-						}
+		case "comment":
+			if clientMsg.FeedID > 0 && service.Feed != nil {
+				comment, recipientID, err := service.Feed.PostComment(username, clientMsg.FeedID, clientMsg.ParentID, feedType, clientMsg.Content)
+				sendFeedReplyResult(client, clientMsg.RequestID, err)
+				if err != nil {
+					return true
+				}
+				if recipientID > 0 {
+					path := fmt.Sprintf("/feed/%d?type=%s#feed-comment-%d", comment.FeedID, comment.FeedType, comment.ID)
+					section := "Worldwide feed"
+					if comment.FeedType == "friends" {
+						section = "Friends feed"
 					}
-
-				case "creact":
-					if clientMsg.CID > 0 && service.Feed != nil {
-						totalReactions, hasReacted, err := service.Feed.ToggleCommentReaction(username, clientMsg.CID)
-						if err == nil {
-							BroadcastCommentReactionUpdate(clientMsg.CID, totalReactions, feedType, username, hasReacted)
-						} else {
-							sendFeedError(client, err)
-						}
+					replyTo := "Post"
+					if comment.ParentID.Valid {
+						replyTo = fmt.Sprintf("Comment #%d", comment.ParentID.Int64)
 					}
+					publishNotificationDetailed("feed_reply", comment.UserID, path, notifications.Info("Feed", section, "Post ID", strconv.Itoa(comment.FeedID), "Reply to", replyTo, "Comment ID", strconv.Itoa(comment.ID)).WithPreview(comment.Comment), recipientID)
+				}
+				comment.Tag = wornClanTag(comment.UserID)
+				BroadcastCommentPost(comment)
+			} else {
+				sendFeedReplyResult(client, clientMsg.RequestID, errors.New("This feed post is unavailable."))
+			}
 
-				case "comment":
-					if clientMsg.FeedID > 0 && service.Feed != nil {
-						comment, recipientID, err := service.Feed.PostComment(username, clientMsg.FeedID, clientMsg.ParentID, feedType, clientMsg.Content)
-						sendFeedReplyResult(client, clientMsg.RequestID, err)
-						if err != nil {
-							continue
-						}
-						if recipientID > 0 {
-							path := fmt.Sprintf("/feed/%d?type=%s#feed-comment-%d", comment.FeedID, comment.FeedType, comment.ID)
-							section := "Worldwide feed"
-							if comment.FeedType == "friends" {
-								section = "Friends feed"
-							}
-							replyTo := "Post"
-							if comment.ParentID.Valid {
-								replyTo = fmt.Sprintf("Comment #%d", comment.ParentID.Int64)
-							}
-							publishNotificationDetailed("feed_reply", comment.UserID, path, notifications.Info("Feed", section, "Post ID", strconv.Itoa(comment.FeedID), "Reply to", replyTo, "Comment ID", strconv.Itoa(comment.ID)).WithPreview(comment.Comment), recipientID)
-						}
-						comment.Tag = wornClanTag(comment.UserID)
-						BroadcastCommentPost(comment)
-					} else {
-						sendFeedReplyResult(client, clientMsg.RequestID, errors.New("This feed post is unavailable."))
-					}
+		default:
+			if service.Feed != nil {
+				post, err := service.Feed.PostToFeed(username, clientMsg.Content, feedType)
+				if err != nil {
+					sendFeedError(client, err)
+					return true
+				}
 
-				default:
-					if service.Feed != nil {
-						post, err := service.Feed.PostToFeed(username, clientMsg.Content, feedType)
-						if err != nil {
-							sendFeedError(client, err)
-							continue
-						}
-
-						if post.ID > 0 {
-							BroadcastFeedPost(post, feedType)
-						}
-					}
+				if post.ID > 0 {
+					BroadcastFeedPost(post, feedType)
 				}
 			}
 		}
 	}
+	return true
 }
 
 func (ws *WSClient) Write(messageType int, data []byte) error {

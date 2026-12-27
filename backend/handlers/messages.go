@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -325,33 +324,18 @@ type liveNotification struct {
 	Path     string `json:"path"`
 }
 
-type messageSubscription struct {
-	updates       chan struct{}
-	notifications chan liveNotification
-}
-
-var messageSockets = struct {
-	sync.Mutex
-	users map[int]map[*messageSubscription]struct{}
-}{users: make(map[int]map[*messageSubscription]struct{})}
-
 func publishNotification(kind string, actorID int, path string, users ...int) {
 	publishNotificationDetailed(kind, actorID, path, notifications.Details{}, users...)
 }
 
 func publishNotificationDetailed(kind string, actorID int, path string, details notifications.Details, users ...int) {
 	service.DiscordNotifications.NotifyDetailed(kind, actorID, path, details, users...)
-	messageSockets.Lock()
-	var recipients []*messageSubscription
+	var recipients []int
 	for _, user := range users {
-		if user <= 0 || user == actorID {
-			continue
-		}
-		for subscriber := range messageSockets.users[user] {
-			recipients = append(recipients, subscriber)
+		if user > 0 && user != actorID && messageUserOnline(user) {
+			recipients = append(recipients, user)
 		}
 	}
-	messageSockets.Unlock()
 	if len(recipients) == 0 || service.User == nil {
 		return
 	}
@@ -360,101 +344,17 @@ func publishNotificationDetailed(kind string, actorID int, path string, details 
 		return
 	}
 	event := liveNotification{Type: kind, ActorID: actorID, Username: actor.Username, Path: path}
-	for _, subscriber := range recipients {
-		select {
-		case subscriber.notifications <- event:
-		default:
-		}
+	for _, user := range recipients {
+		sendMessageNotification(user, event)
 	}
 }
 
 func notifyMessageUsers(users ...int) {
-	messageSockets.Lock()
-	defer messageSockets.Unlock()
 	for _, user := range users {
-		for subscriber := range messageSockets.users[user] {
-			select {
-			case subscriber.updates <- struct{}{}:
-			default:
-			}
-		}
+		sendMessageUpdate(user)
 	}
 }
 
 func NotifyDailyRewards() {
-	messageSockets.Lock()
-	users := make([]int, 0, len(messageSockets.users))
-	for user := range messageSockets.users {
-		users = append(users, user)
-	}
-	messageSockets.Unlock()
-	notifyMessageUsers(users...)
-}
-
-func MessageSocket(conn *websocket.Conn) {
-	socket := conn.Conn
-	defer socket.Close()
-	user := conn.Locals("messageUser").(int)
-	subscriber := &messageSubscription{
-		updates:       make(chan struct{}, 1),
-		notifications: make(chan liveNotification, 32),
-	}
-	messageSockets.Lock()
-	if len(messageSockets.users[user]) >= 12 {
-		messageSockets.Unlock()
-		return
-	}
-	if messageSockets.users[user] == nil {
-		messageSockets.users[user] = make(map[*messageSubscription]struct{})
-	}
-	messageSockets.users[user][subscriber] = struct{}{}
-	messageSockets.Unlock()
-	defer func() {
-		messageSockets.Lock()
-		delete(messageSockets.users[user], subscriber)
-		if len(messageSockets.users[user]) == 0 {
-			delete(messageSockets.users, user)
-		}
-		messageSockets.Unlock()
-	}()
-
-	const pongWait = 55 * time.Second
-	socket.SetReadLimit(256)
-	_ = socket.SetReadDeadline(time.Now().Add(pongWait))
-	socket.SetPongHandler(func(string) error {
-		return socket.SetReadDeadline(time.Now().Add(pongWait))
-	})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_, _, _ = socket.ReadMessage()
-	}()
-
-	ping := time.NewTicker(25 * time.Second)
-	defer ping.Stop()
-	select {
-	case subscriber.updates <- struct{}{}:
-	default:
-	}
-	for {
-		select {
-		case <-done:
-			return
-		case <-ping.C:
-			if !service.AccountAccessAllowed(user) ||
-				socket.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second)) != nil {
-				return
-			}
-		case <-subscriber.updates:
-			_ = socket.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if socket.WriteMessage(websocket.TextMessage, []byte("update")) != nil {
-				return
-			}
-		case event := <-subscriber.notifications:
-			_ = socket.SetWriteDeadline(time.Now().Add(5 * time.Second))
-			if socket.WriteJSON(event) != nil {
-				return
-			}
-		}
-	}
+	notifyMessageUsers(onlineMessageUsers()...)
 }
