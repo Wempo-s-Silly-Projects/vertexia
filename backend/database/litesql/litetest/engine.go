@@ -95,7 +95,15 @@ func (e *Engine) Exec(query string, args []any) (litesql.Result, error) {
 func (e *Engine) exec(query string, args []any) (litesql.Result, error) {
 	ctx := context.Background()
 	var result litesql.Result
-	rows, err := e.conn.QueryContext(ctx, query, args...)
+	// A Durable Object only has JavaScript numbers, so whole numbers go in as floats.
+	bindings := make([]any, len(args))
+	for i, arg := range args {
+		if n, ok := arg.(int64); ok && n == int64(float64(n)) {
+			arg = float64(n)
+		}
+		bindings[i] = arg
+	}
+	rows, err := e.conn.QueryContext(ctx, query, bindings...)
 	if err != nil {
 		return result, err
 	}

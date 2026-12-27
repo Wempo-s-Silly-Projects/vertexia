@@ -1,3 +1,5 @@
+//go:build !js
+
 package database
 
 import (
@@ -7,8 +9,6 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"vertexia-frontend/backend/config"
 )
-
-var DB *sql.DB
 
 func Connect(cfg *config.Config) error {
 	if !cfg.RunWithDatabase {
