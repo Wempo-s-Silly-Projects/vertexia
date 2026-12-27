@@ -59,12 +59,11 @@ export class Site extends DurableObject {
     const go = new Go();
     go.argv = ["vertexia"];
     go.env = {
-      GOMEMLIMIT: "48MiB", GOGC: "50", RUN_WITH_DATABASE: "true", GSM_ENABLED: "false", TRUST_PROXY: "true",
-      PROXY_HEADER: "CF-Connecting-IP",
+      GOGC: "50", GOMEMLIMIT: "40MiB", RUN_WITH_DATABASE: "true", GSM_ENABLED: "false", TRUST_PROXY: "true",
+      PROXY_HEADER: "CF-Connecting-IP", TRUSTED_PROXIES: "127.0.0.1",
     };
     for (const name of SETTINGS) if (this.env[name]) go.env[name] = String(this.env[name]);
     const instance = await WebAssembly.instantiate(program, go.importObject);
-    this.memory = instance.exports.mem;
     let exited = false;
     go.run(instance).finally(() => {
       exited = true;

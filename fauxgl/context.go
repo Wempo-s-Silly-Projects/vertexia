@@ -203,11 +203,12 @@ func (dc *Context) rasterize(v0, v1, v2 Vertex, s0, s1, s2 Vector) RasterizeInfo
 		if w02 < 0 && d2 > d {
 			d = d2
 		}
-		d = float64(int(d))
-		if d < 0 {
-			// occurs in pathological cases
+		if d > math.MaxInt32 {
+			// a flat edge gives infinity, which is no int: amd64 makes it
+			// negative, but WebAssembly the largest one, a loop with no end
 			d = 0
 		}
+		d = float64(int(d))
 		w0 := w00 + a12*d
 		w1 := w01 + a20*d
 		w2 := w02 + a01*d

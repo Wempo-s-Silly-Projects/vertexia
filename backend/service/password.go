@@ -6,15 +6,12 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"runtime"
 	"strings"
 
 	"golang.org/x/crypto/argon2"
 )
 
 const (
-	argon2Memory  uint32 = 64 * 1024
-	argon2Time    uint32 = 4
 	argon2Threads uint8  = 1
 	argon2SaltLen        = 16
 	argon2KeyLen  uint32 = 32
@@ -26,7 +23,7 @@ const (
 
 const maxPasswordBytes = 1024
 
-var argon2Slots = make(chan struct{}, max(2, runtime.NumCPU()))
+var argon2Slots = make(chan struct{}, argon2AtOnce())
 
 func acquireArgon2() func() {
 	argon2Slots <- struct{}{}

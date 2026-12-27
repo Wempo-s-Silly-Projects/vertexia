@@ -46,7 +46,7 @@ export function createFiles({ sql, writeFile, siteFiles, readSiteFile, log }) {
     CREATE TABLE IF NOT EXISTS disk_parts (path TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (path, part)) WITHOUT ROWID`);
 
   const site = new Map(Object.entries(siteFiles).map(([path, size]) => [path, { kind: "file", size, changed: 0 }]));
-  for (const path of [...site.keys(), "logs/x", "public/x"]) {
+  for (const path of [...site.keys(), "logs/x", "public/x", "tmp/x"]) {
     for (let dir = parentOf(path); !site.has(dir); dir = parentOf(dir)) site.set(dir, { kind: "dir", size: 0, changed: 0 });
   }
 
