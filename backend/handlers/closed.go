@@ -32,6 +32,7 @@ const (
 	signupsClosedMessage  = "sign-ups are closed right now, but you can still look around!"
 	uploadsClosedMessage  = "uploads are turned off here right now, so that file wasn't saved."
 	messagesClosedMessage = "private messages are turned off here."
+	forumMovedMessage     = "the forum is on another site now. use the Forum button to get there!"
 )
 
 // RefuseWhileClosed runs before every route, so a new sign-up or upload route
@@ -40,6 +41,9 @@ func RefuseWhileClosed(c fiber.Ctx) error {
 	path := strings.TrimRight(strings.ToLower(c.Path()), "/")
 	if !config.Global.AllowsMessages() && isMessagesPath(path) {
 		return refuseClosed(c, messagesClosedMessage)
+	}
+	if forum := config.Global.ForumElsewhere(); forum != "" && isForumPath(path) {
+		return leaveForForum(c, forum)
 	}
 	if c.Method() == fiber.MethodGet || c.Method() == fiber.MethodHead {
 		return c.Next()
@@ -51,6 +55,25 @@ func RefuseWhileClosed(c fiber.Ctx) error {
 		return refuseClosed(c, uploadsClosedMessage)
 	}
 	return c.Next()
+}
+
+// isForumPath leaves out /forum/images, because the home feed shows them too.
+func isForumPath(path string) bool {
+	return path == "/forum" || (strings.HasPrefix(path, "/forum/") && !strings.HasPrefix(path, "/forum/images/"))
+}
+
+// leaveForForum shows the forum's own site to a reader and refuses a post,
+// which would otherwise end up where nobody sees it. htmx can't follow a
+// redirect to another site, so it's told to open the address itself.
+func leaveForForum(c fiber.Ctx, forum string) error {
+	if c.Method() != fiber.MethodGet && c.Method() != fiber.MethodHead {
+		return refuseClosed(c, forumMovedMessage)
+	}
+	if c.Get("HX-Request") == "true" {
+		c.Set("HX-Redirect", forum)
+		return c.SendStatus(fiber.StatusOK)
+	}
+	return c.Redirect().Status(fiber.StatusFound).To(forum)
 }
 
 // isMessagesPath leaves out /ws/messages, which also carries friend requests.

@@ -126,3 +126,61 @@ func TestClosedUnlessSwitchedOn(t *testing.T) {
 		}
 	}
 }
+
+func TestForumLivesElsewhere(t *testing.T) {
+	const forum = "https://forum.example/c/vertexia-general"
+	away := config.Config{ForumURL: forum}
+	tests := []struct {
+		name, method, path string
+		htmx               bool
+		settings           config.Config
+		status             int
+		header             string
+	}{
+		{"front page", "GET", "/forum", false, away, 302, "Location"},
+		{"front page in capitals with a slash", "GET", "/FORUM/", false, away, 302, "Location"},
+		{"old thread", "GET", "/forum/t/3", false, away, 302, "Location"},
+		{"a click htmx handles", "GET", "/forum", true, away, 200, "HX-Redirect"},
+		{"new thread", "POST", "/forum/s/1/threads", false, away, 403, ""},
+		{"new reply", "POST", "/forum/t/3/replies", false, away, 403, ""},
+		{"picture, which the feed shows too", "GET", "/forum/images/3", false, away, 200, ""},
+		{"another page", "GET", "/forums", false, away, 200, ""},
+		{"its own forum", "GET", "/forum", false, config.Config{}, 200, ""},
+		{"posting in its own forum", "POST", "/forum/t/3/replies", false, config.Config{}, 200, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := httptest.NewRequest(tt.method, tt.path, nil)
+			request.Header.Set("Accept", "application/json")
+			if tt.htmx {
+				request.Header.Set("HX-Request", "true")
+			}
+			answer, err := closedApp(t, tt.settings).Test(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer answer.Body.Close()
+			if answer.StatusCode != tt.status {
+				t.Fatalf("status = %d, want %d", answer.StatusCode, tt.status)
+			}
+			if tt.header != "" && answer.Header.Get(tt.header) != forum {
+				t.Fatalf("%s = %q, want %q", tt.header, answer.Header.Get(tt.header), forum)
+			}
+		})
+	}
+}
+
+func TestForumURLHasToBeAnHTTPSAddress(t *testing.T) {
+	before := config.Global
+	t.Cleanup(func() { config.Global = before })
+	for value, good := range map[string]bool{"": true, "https://forum.example/c/a": true, "http://forum.example": false, "javascript:alert(1)": false, "forum.example": false, "https://": false} {
+		t.Setenv("FORUM_URL", value)
+		settings, err := config.Load()
+		if (err == nil) != good {
+			t.Fatalf("%q: error %v, want good = %t", value, err, good)
+		}
+		if good && settings.ForumURL != value {
+			t.Fatalf("ForumURL = %q, want %q", settings.ForumURL, value)
+		}
+	}
+}

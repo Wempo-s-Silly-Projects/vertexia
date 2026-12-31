@@ -9,5 +9,5 @@
   "assets": { "directory": "build/public", "binding": "ASSETS", "html_handling": "none" },
   "durable_objects": { "bindings": [{ "name": "SITE", "class_name": "Site" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
-  "vars": { "VERTEXIA_BASE_URL": "https://vertexia.wempos-forum.com", "SESSION_SECURE": "true", "SITELOCK_ENABLED": "true" }
+  "vars": { "VERTEXIA_BASE_URL": "https://vertexia.wempos-forum.com", "SESSION_SECURE": "true", "SITELOCK_ENABLED": "true", "FORUM_URL": "https://wempos-forum.com/c/vertexia-general" }
 }

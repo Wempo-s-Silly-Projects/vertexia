@@ -15,7 +15,7 @@
     <div class="navdiv"></div>
     <a href="/clans" hx-get="/clans" hx-target="body" hx-push-url="true" class="navlnk navclans">Clans</a>
     <div class="navdiv"></div>
-    <a href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true" class="navlnk navforum">Forum</a>
+    <a {{if .ForumURL}}href="{{.ForumURL}}" hx-boost="false"{{else}}href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true"{{end}} class="navlnk navforum">Forum</a>
     <div class="navdiv"></div>
     <a href="/upgrade" hx-get="/upgrade" hx-target="body" hx-push-url="true" class="navlnk navupg">Upgrade</a>
     
@@ -49,7 +49,7 @@
         <span>Login</span>
     </a>
     {{end}}
-    <a href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true" class="mobitm"{{if eq .CurrentPath "/forum"}} aria-current="page"{{end}}>
+    <a {{if .ForumURL}}href="{{.ForumURL}}" hx-boost="false"{{else}}href="/forum" hx-get="/forum" hx-target="body" hx-push-url="true"{{end}} class="mobitm"{{if eq .CurrentPath "/forum"}} aria-current="page"{{end}}>
         <img src="/static/useful/icons/m/forum.png" alt="">
         <span>Forum</span>
     </a>

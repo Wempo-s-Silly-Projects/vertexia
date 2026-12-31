@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -73,6 +74,7 @@ type Config struct {
 	SignupsOpen            bool
 	UploadsOpen            bool
 	MessagesOpen           bool
+	ForumURL               string
 }
 
 var Global *Config
@@ -140,6 +142,15 @@ func (c *Config) AllowsSignups() bool { return c != nil && c.SignupsOpen }
 func (c *Config) AllowsUploads() bool { return c != nil && c.UploadsOpen }
 
 func (c *Config) AllowsMessages() bool { return c != nil && c.MessagesOpen }
+
+// ForumElsewhere is the address of the forum on another site, or empty when
+// this site has its own.
+func (c *Config) ForumElsewhere() string {
+	if c == nil {
+		return ""
+	}
+	return c.ForumURL
+}
 
 // IsSiteLockActive is also true when the password is missing: then nobody gets
 // in, instead of everybody.
@@ -356,6 +367,13 @@ func Load() (*Config, error) {
 	uploadsOpen, _ := strconv.ParseBool(os.Getenv("UPLOADS_OPEN"))
 	messagesOpen, _ := strconv.ParseBool(os.Getenv("MESSAGES_OPEN"))
 
+	forumURL := strings.TrimSpace(os.Getenv("FORUM_URL"))
+	if forumURL != "" {
+		if parsed, err := url.Parse(forumURL); err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+			return nil, fmt.Errorf("invalid FORUM_URL value: it has to be a full https:// address")
+		}
+	}
+
 	cfg := &Config{
 		DBUser:                 os.Getenv("DB_USER"),
 		DBPass:                 os.Getenv("DB_PASS"),
@@ -418,6 +436,7 @@ func Load() (*Config, error) {
 		SignupsOpen:            signupsOpen,
 		UploadsOpen:            uploadsOpen,
 		MessagesOpen:           messagesOpen,
+		ForumURL:               forumURL,
 	}
 
 	Global = cfg

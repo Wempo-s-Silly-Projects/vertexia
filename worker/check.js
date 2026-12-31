@@ -234,9 +234,15 @@ await step("upload a banner picture", async () => {
   assert.match((await first("/settings")).text, /pending|review/i);
 });
 await step("uploads have an age limit", async () => assert.match((await first("/create/assets", upload({ name: "pen", type: "image", file: picture }))).location, /days\+old/));
-for (const path of ["/", "/home", "/users", "/forum", "/clans", "/play", "/shop", "/currency", "/trades", "/avatar", "/create", "/create/assets", "/settings", "/friends", "/follows", "/redeem", "/tos", "/privacy", "/gifts/received", "/api/v1/navbar-counts", "/api/v1/shop/items", "/api/v1/avatar/inventory"]) {
+for (const path of ["/", "/home", "/users", "/clans", "/play", "/shop", "/currency", "/trades", "/avatar", "/create", "/create/assets", "/settings", "/friends", "/follows", "/redeem", "/tos", "/privacy", "/gifts/received", "/api/v1/navbar-counts", "/api/v1/shop/items", "/api/v1/avatar/inventory"]) {
   await step(`open ${path}`, async () => expect(await first(path), 200));
 }
+await step("the forum is on Wempo's Forum: the button goes there, old addresses lead there, and nobody can post here", async () => {
+  const forum = "https://wempos-forum.com/c/vertexia-general";
+  assert.equal((await first("/home")).text.split(`href="${forum}"`).length - 1, 2, "the button at the top and the one on a phone");
+  for (const path of ["/forum", "/forum/t/1"]) assert.equal((await first(path)).location, forum);
+  expect(await first("/forum/s/1/threads", form({ title: "hi", body: "hi" })), 403);
+});
 await step("private messages are off unless MESSAGES_OPEN is set", async () => {
   const open = Boolean(process.env.MESSAGES_OPEN);
   for (const path of ["/messages", `/messages/${id + 1}`, "/api/v1/messages/"]) expect(await first(path), open ? 200 : 403);

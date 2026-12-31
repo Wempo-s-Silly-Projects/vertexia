@@ -8,6 +8,7 @@ What's different here:
 - `backend/database/litesql` turns the site's MySQL queries into SQLite, and `schema.sql` in there has all the tables.
 - Uploaded files are kept in the same database.
 - Sign-ups and uploads are off unless `SIGNUPS_OPEN` and `UPLOADS_OPEN` are `true`.
+- The forum is on Wempo's Forum: `FORUM_URL` is where the Forum button goes, and `/forum` leads there. Leave it out and the site uses its own forum again.
 - `fauxgl/` is a changed copy, with a fix for a drawing loop that never ended on WebAssembly.
 - The site lock is on. Its password is the Worker secret `SITELOCK_PASSWORD`, never a file in here. With no password set, nobody gets in.
 - Cloudflare holds the live connections, so the site sleeps while people stay connected. It also wakes up every hour to erase closed accounts that are due.
