@@ -72,6 +72,7 @@ type Config struct {
 	FilterTimeout          time.Duration
 	SignupsOpen            bool
 	UploadsOpen            bool
+	MessagesOpen           bool
 }
 
 var Global *Config
@@ -137,6 +138,8 @@ func (c *Config) GameserverKey() string {
 func (c *Config) AllowsSignups() bool { return c != nil && c.SignupsOpen }
 
 func (c *Config) AllowsUploads() bool { return c != nil && c.UploadsOpen }
+
+func (c *Config) AllowsMessages() bool { return c != nil && c.MessagesOpen }
 
 // IsSiteLockActive is also true when the password is missing: then nobody gets
 // in, instead of everybody.
@@ -351,6 +354,7 @@ func Load() (*Config, error) {
 
 	signupsOpen, _ := strconv.ParseBool(os.Getenv("SIGNUPS_OPEN"))
 	uploadsOpen, _ := strconv.ParseBool(os.Getenv("UPLOADS_OPEN"))
+	messagesOpen, _ := strconv.ParseBool(os.Getenv("MESSAGES_OPEN"))
 
 	cfg := &Config{
 		DBUser:                 os.Getenv("DB_USER"),
@@ -413,6 +417,7 @@ func Load() (*Config, error) {
 		FilterTimeout:          filterTimeout,
 		SignupsOpen:            signupsOpen,
 		UploadsOpen:            uploadsOpen,
+		MessagesOpen:           messagesOpen,
 	}
 
 	Global = cfg

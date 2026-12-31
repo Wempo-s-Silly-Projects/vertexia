@@ -40,7 +40,7 @@
         <span>Trade</span>
     </button>
     {{end}}
-    {{if eq .FriendStatus "friends"}}
+    {{if and .MessagesOpen (eq .FriendStatus "friends")}}
     <a href="/messages/{{.ProfileUser.ID}}" hx-get="/messages/{{.ProfileUser.ID}}" hx-target="body" hx-push-url="true" class="primary hpyprim hpyinl hpysm" style="text-decoration: none;">
         <img src="/static/useful/icons/messages.png" class="hpyico" alt="">
         <span>Message</span>

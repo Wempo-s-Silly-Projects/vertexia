@@ -38,6 +38,12 @@ if (process.argv.includes("--committed") && execFileSync("git", ["status", "--po
   throw new Error("commit your changes first: visitors must be able to download exactly what runs");
 }
 
+// Blanks in [CAPITALS] are for the family to fill in before anyone can read them.
+for (const page of ["TOS.md", "PP.md"]) {
+  const blank = readFileSync(join(root, page), "utf8").match(/\[[A-Z][A-Z ,]+\]/);
+  if (blank && process.argv.includes("--committed")) throw new Error(`${page} still has a blank to fill in: ${blank[0]}`);
+}
+
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "public"), { recursive: true });
 for (const dir of ["static", "assets"]) cpSync(join(root, dir), join(out, "public", dir), { recursive: true });

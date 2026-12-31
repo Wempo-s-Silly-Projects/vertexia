@@ -41,7 +41,7 @@
                                 <input type="email" name="email" class="frmin{{if eq .ErrorField "email"}} inerr{{end}}" placeholder="Email" aria-label="Email" autocomplete="email" value="{{.Email}}" required maxlength="254"{{if eq .ErrorField "email"}} aria-invalid="true" aria-describedby="registrationEmailError"{{end}}>
                                 <i class="fa-solid fa-envelope"></i>
                             </div>
-                            <span class="frmhlp">Used for account recovery</span>
+                            <span class="frmhlp">You can sign in with it. We never send email</span>
                             {{if eq .ErrorField "email"}}<span id="registrationEmailError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
                         </div>
                         <div class="frmgrp">
@@ -62,7 +62,7 @@
                         <div class="frmgrp">
                             <label class="frmchkgrp">
                                 <input type="checkbox" name="age_confirmed" value="1" required{{if .AgeConfirmed}} checked{{end}}{{if eq .ErrorField "age_confirmed"}} aria-invalid="true" aria-describedby="registrationAgeError"{{end}}>
-                                <span>I am at least 14 years old.</span>
+                                <span>I am at least 13 years old.</span>
                             </label>
                             {{if eq .ErrorField "age_confirmed"}}<span id="registrationAgeError" class="frminerr visible" role="alert">{{.Error}}</span>{{end}}
                         </div>

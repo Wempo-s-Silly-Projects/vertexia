@@ -11,10 +11,12 @@
 
     <div class="navdiv sbardiv"></div>
 
+    {{if .MessagesOpen}}
     <a href="/messages" hx-get="/messages" hx-target="body" hx-push-url="true" class="sbtn sbtnmsg"{{if .MessageLimit}} aria-current="page"{{end}}>
         <img src="/static/useful/icons/messages.png" class="sico" alt="Messages">
         <span class="navtxt" data-message-count>{{.UnreadMessageCount}}</span>
     </a>
+    {{end}}
 
     <a href="/trades" hx-get="/trades" hx-target="body" hx-push-url="true" class="sbtn sbtntrd"{{if eq .CurrentPath "/trades"}} aria-current="page"{{end}}>
         <img src="/static/useful/icons/trade.png" class="sico" alt="Trades">

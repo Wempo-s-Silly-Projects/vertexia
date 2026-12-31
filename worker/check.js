@@ -101,6 +101,12 @@ const upload = (fields) => {
   return data;
 };
 
+const visitorPage = async (path) => {
+  const go = visitor();
+  if (lock) await go("/sitelock", form({ password: lock }));
+  return (await go(path)).text;
+};
+
 const failures = [];
 let stuck = 0;
 async function step(name, run) {
@@ -228,9 +234,26 @@ await step("upload a banner picture", async () => {
   assert.match((await first("/settings")).text, /pending|review/i);
 });
 await step("uploads have an age limit", async () => assert.match((await first("/create/assets", upload({ name: "pen", type: "image", file: picture }))).location, /days\+old/));
-for (const path of ["/", "/home", "/users", "/forum", "/clans", "/play", "/shop", "/currency", "/trades", "/avatar", "/create", "/create/assets", "/settings", "/messages", "/friends", "/follows", "/redeem", "/tos", "/privacy", "/gifts/received", "/api/v1/navbar-counts", "/api/v1/messages/", "/api/v1/shop/items", "/api/v1/avatar/inventory"]) {
+for (const path of ["/", "/home", "/users", "/forum", "/clans", "/play", "/shop", "/currency", "/trades", "/avatar", "/create", "/create/assets", "/settings", "/friends", "/follows", "/redeem", "/tos", "/privacy", "/gifts/received", "/api/v1/navbar-counts", "/api/v1/shop/items", "/api/v1/avatar/inventory"]) {
   await step(`open ${path}`, async () => expect(await first(path), 200));
 }
+await step("private messages are off unless MESSAGES_OPEN is set", async () => {
+  const open = Boolean(process.env.MESSAGES_OPEN);
+  for (const path of ["/messages", `/messages/${id + 1}`, "/api/v1/messages/"]) expect(await first(path), open ? 200 : 403);
+  assert.equal((await first("/")).text.includes('href="/messages"'), open);
+  assert.equal((await first(`/user/${id + 1}`)).text.includes(`href="/messages/${id + 1}"`), open);
+});
+await step("the agreed pages, linked from every page", async () => {
+  const [terms, privacy, home] = [await visitorPage("/tos"), await visitorPage("/privacy"), await visitorPage("/")];
+  assert.match(terms, /id="5-reporting-a-problem"/);
+  assert.match(terms, /at least 13 years old/);
+  assert.match(privacy, /people aged 13 and over/);
+  for (const page of [terms, privacy]) assert.ok(!/Italy|@vertexia\.xyz|14 years/.test(page), "wording from the official site is still there");
+  assert.match(home, /href="\/tos#5-reporting-a-problem"/);
+  const phoneMenu = home.match(/<details class="mobmore">[^]*?<\/details>/)[0];
+  for (const link of ["/tos", "/privacy", "/tos#5-reporting-a-problem", "/source.tar.gz"]) assert.ok(phoneMenu.includes(`href="${link}"`), `phones have no ${link}`);
+  assert.match(await visitorPage("/register"), /at least 13 years old/);
+});
 await step("the admin page is closed to members", async () => expect(await first("/admin"), 302, 303, 403, 404));
 const csrfOn = (page) => page.text.match(/name="csrf" value="([^"]+)"/)?.[1];
 await step("a new username needs the page's own token", async () => {

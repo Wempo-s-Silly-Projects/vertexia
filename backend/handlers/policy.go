@@ -9,6 +9,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
+	"github.com/yuin/goldmark/parser"
 )
 
 func PolicyPage(markdown []byte, relatedPath, relatedTitle string) (fiber.Handler, error) {
@@ -20,7 +21,7 @@ func PolicyPage(markdown []byte, relatedPath, relatedTitle string) (fiber.Handle
 	}
 
 	var html bytes.Buffer
-	renderer := goldmark.New(goldmark.WithExtensions(extension.Linkify))
+	renderer := goldmark.New(goldmark.WithExtensions(extension.Linkify), goldmark.WithParserOptions(parser.WithAutoHeadingID()))
 	if err := renderer.Convert(body, &html); err != nil {
 		return nil, err
 	}

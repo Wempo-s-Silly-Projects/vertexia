@@ -267,7 +267,7 @@ func RegisterPost(c fiber.Ctx) error {
 	data["AgeConfirmed"] = ageConfirmed
 	data["TermsAccepted"] = termsAccepted
 	if !ageConfirmed {
-		return renderError(fiber.StatusBadRequest, "age_confirmed", "You must confirm that you are at least 14 years old.")
+		return renderError(fiber.StatusBadRequest, "age_confirmed", "You must confirm that you are at least 13 years old.")
 	}
 	if !termsAccepted {
 		return renderError(fiber.StatusBadRequest, "terms_accepted", "You must accept the Terms of Service to create an account.")

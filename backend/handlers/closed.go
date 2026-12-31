@@ -29,17 +29,21 @@ import (
 )
 
 const (
-	signupsClosedMessage = "sign-ups are closed right now, but you can still look around!"
-	uploadsClosedMessage = "uploads are turned off here right now, so that file wasn't saved."
+	signupsClosedMessage  = "sign-ups are closed right now, but you can still look around!"
+	uploadsClosedMessage  = "uploads are turned off here right now, so that file wasn't saved."
+	messagesClosedMessage = "private messages are turned off here."
 )
 
 // RefuseWhileClosed runs before every route, so a new sign-up or upload route
 // is covered without having to remember a check of its own.
 func RefuseWhileClosed(c fiber.Ctx) error {
+	path := strings.TrimRight(strings.ToLower(c.Path()), "/")
+	if !config.Global.AllowsMessages() && isMessagesPath(path) {
+		return refuseClosed(c, messagesClosedMessage)
+	}
 	if c.Method() == fiber.MethodGet || c.Method() == fiber.MethodHead {
 		return c.Next()
 	}
-	path := strings.TrimRight(strings.ToLower(c.Path()), "/")
 	if path == "/register" && !config.Global.AllowsSignups() {
 		return refuseClosed(c, signupsClosedMessage)
 	}
@@ -47,6 +51,16 @@ func RefuseWhileClosed(c fiber.Ctx) error {
 		return refuseClosed(c, uploadsClosedMessage)
 	}
 	return c.Next()
+}
+
+// isMessagesPath leaves out /ws/messages, which also carries friend requests.
+func isMessagesPath(path string) bool {
+	for _, base := range []string{"/messages", "/api/v1/messages"} {
+		if path == base || strings.HasPrefix(path, base+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // carriesFile only lets through what it knows can't be a file.

@@ -83,6 +83,12 @@ func TestRefuseWhileClosed(t *testing.T) {
 		{"text form", "POST", "/anything", fiber.MIMEApplicationForm, "a=b", config.Config{}, 200},
 		{"JSON", "POST", "/anything", fiber.MIMEApplicationJSON, `{"a":1}`, config.Config{}, 200},
 		{"no body", "POST", "/anything", "", "", config.Config{}, 200},
+		{"messages page", "GET", "/messages", "", "", open, 403},
+		{"messages page in capitals", "GET", "/MESSAGES/3", "", "", open, 403},
+		{"message list", "GET", "/api/v1/messages/", "", "", open, 403},
+		{"sending a message", "POST", "/api/v1/messages/3", fiber.MIMEApplicationJSON, `{"body":"hi"}`, open, 403},
+		{"friend and trade counts", "GET", "/ws/messages", "", "", open, 200},
+		{"messages while open", "GET", "/messages/3", "", "", config.Config{MessagesOpen: true}, 200},
 		{"file while open", "POST", "/anything", fileType, file.String(), open, 200},
 	}
 	for _, tt := range tests {
@@ -110,12 +116,13 @@ func TestClosedUnlessSwitchedOn(t *testing.T) {
 	for value, want := range map[string]bool{"": false, "nonsense": false, "false": false, "true": true} {
 		t.Setenv("SIGNUPS_OPEN", value)
 		t.Setenv("UPLOADS_OPEN", value)
+		t.Setenv("MESSAGES_OPEN", value)
 		settings, err := config.Load()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if settings.SignupsOpen != want || settings.UploadsOpen != want {
-			t.Fatalf("%q: signups %t, uploads %t, want %t", value, settings.SignupsOpen, settings.UploadsOpen, want)
+		if settings.SignupsOpen != want || settings.UploadsOpen != want || settings.MessagesOpen != want {
+			t.Fatalf("%q: signups %t, uploads %t, messages %t, want %t", value, settings.SignupsOpen, settings.UploadsOpen, settings.MessagesOpen, want)
 		}
 	}
 }
