@@ -1,0 +1,3 @@
+# wrangler still asks for a ws with two known holes; drop this once it doesn't
+overrides:
+  ws: ^8.23.4
