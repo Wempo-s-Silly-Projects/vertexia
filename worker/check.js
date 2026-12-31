@@ -232,6 +232,42 @@ for (const path of ["/", "/home", "/users", "/forum", "/clans", "/play", "/shop"
   await step(`open ${path}`, async () => expect(await first(path), 200));
 }
 await step("the admin page is closed to members", async () => expect(await first("/admin"), 302, 303, 403, 404));
+const csrfOn = (page) => page.text.match(/name="csrf" value="([^"]+)"/)?.[1];
+await step("a new username needs the page's own token", async () => {
+  const username = `new${tag}`;
+  expect(await first("/settings/username", form({ username })), 403);
+  assert.ok(!(await second(`/user/${id}`)).text.includes(username));
+  const csrf = csrfOn(await first("/settings"));
+  assert.ok(csrf, "the settings page has no token");
+  expect(await first("/settings/username", form({ username, csrf })), 200, 302, 303);
+  assert.ok((await second(`/user/${id}`)).text.includes(username));
+});
+await step("Studio signs in once, even if the site slept meanwhile", async () => {
+  const send = async (path, body) => {
+    const answer = await first(path, new Blob([JSON.stringify(body)], { type: "application/json" }), "application/json");
+    return { ...answer, json: answer.text.startsWith("{") ? JSON.parse(answer.text) : null };
+  };
+  const callback = "http://127.0.0.1:49152/studio/callback";
+  const verifier = "v".repeat(50);
+  const code_challenge = createHash("sha256").update(verifier).digest("base64url");
+  expect(await send("/api/v1/studio/start", { redirect_uri: "https://example.com/studio/callback", code_challenge }), 400);
+  const started = await send("/api/v1/studio/start", { redirect_uri: callback, code_challenge });
+  expect(started, 200);
+  const { state } = started.json;
+  const page = await first(`/studio/auth?state=${state}`);
+  expect(page, 200);
+  await new Promise((resolve) => setTimeout(resolve, 13000));
+  expect(await first("/studio/auth/allow", form({ state })), 403);
+  const allowed = await first("/studio/auth/allow", form({ state, csrf: csrfOn(page) }));
+  expect(allowed, 303);
+  assert.ok(allowed.location.startsWith(`${callback}?`), allowed.location);
+  const code = new URL(allowed.location).searchParams.get("code");
+  expect(await send("/api/v1/studio/exchange", { code, code_verifier: "w".repeat(50) }), 400);
+  const signedIn = await send("/api/v1/studio/exchange", { code, code_verifier: verifier });
+  expect(signedIn, 200);
+  assert.equal(signedIn.json.uid, id);
+  expect(await send("/api/v1/studio/exchange", { code, code_verifier: verifier }), 400);
+});
 await step("sign out", async () => {
   expect(await first("/logout"), 302, 303);
   expect(await first("/settings"), 302, 303, 401);
